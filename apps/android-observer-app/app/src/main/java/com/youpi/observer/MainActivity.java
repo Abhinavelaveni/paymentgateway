@@ -52,8 +52,6 @@ public class MainActivity extends Activity {
     private Button btnUnpairDevice;
     private Button btnTestConnection;
     private String merchantSessionToken;
-    /** The address is built in; it is asked for only when the gateway cannot be reached. */
-    private boolean showGateway;
     private final List<org.json.JSONObject> availableStores = new ArrayList<>();
 
     @Override
@@ -220,7 +218,17 @@ public class MainActivity extends Activity {
                             merchantSessionToken = null;
                             Toast.makeText(MainActivity.this, "Device disconnected.", Toast.LENGTH_SHORT).show();
                         } else {
-                            Toast.makeText(MainActivity.this, "Could not revoke this device. Check the connection and try again.", Toast.LENGTH_LONG).show();
+                            // The old gateway may be gone for good (moved hosts); allow leaving it.
+                            new android.app.AlertDialog.Builder(MainActivity.this)
+                                    .setTitle("Cannot reach the gateway")
+                                    .setMessage("Remove the pairing from this phone only? The old gateway will still list this device until you revoke it there. Unsent payment alerts are discarded.")
+                                    .setPositiveButton("Remove", (dialog, which) -> {
+                                        apiClient.clearLocalDeviceCredentials();
+                                        merchantSessionToken = null;
+                                        refreshUI();
+                                    })
+                                    .setNegativeButton("Keep", null)
+                                    .show();
                         }
                         btnUnpairDevice.setEnabled(true);
                         refreshUI();
@@ -285,7 +293,7 @@ public class MainActivity extends Activity {
             btnUnpairDevice.setVisibility(View.GONE);
             btnTestConnection.setVisibility(View.GONE);
             boolean selectingStore = merchantSessionToken != null;
-            etGateway.setVisibility(showGateway && !selectingStore ? View.VISIBLE : View.GONE);
+            etGateway.setVisibility(selectingStore ? View.GONE : View.VISIBLE);
             etEmail.setVisibility(selectingStore ? View.GONE : View.VISIBLE);
             etPassword.setVisibility(selectingStore ? View.GONE : View.VISIBLE);
             etDeviceName.setVisibility(selectingStore ? View.VISIBLE : View.GONE);
@@ -352,8 +360,6 @@ public class MainActivity extends Activity {
                 etPassword.setText("");
                 if (response == null || !response.has("token")) {
                     Toast.makeText(this, "Sign-in failed: " + apiClient.lastError, Toast.LENGTH_LONG).show();
-                    // "HTTP ..." means the gateway answered; anything else means it was not reached.
-                    showGateway = !apiClient.lastError.startsWith("HTTP ");
                     refreshUI();
                     return;
                 }

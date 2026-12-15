@@ -388,7 +388,7 @@ public class ApiClient {
         }
     }
 
-    private void clearLocalDeviceCredentials() {
+    void clearLocalDeviceCredentials() {
         outbox().edit().clear().apply();
         prefs.edit()
             .remove("device_id")
