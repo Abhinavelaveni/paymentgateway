@@ -873,7 +873,12 @@ function Dashboard() {
   const initial = ["operations", "storeSettings", "merchantUsers", "developerHub", "security"].includes(hashTab) ? hashTab : "operations";
 
   if (merchantSession) {
-    return <MerchantPortal session={merchantSession} onSession={acceptMerchantSession} onSignOut={signOutMerchant} />;
+    return (
+      <>
+        <Toaster position="top-right" richColors />
+        <MerchantPortal session={merchantSession} onSession={acceptMerchantSession} onSignOut={signOutMerchant} />
+      </>
+    );
   }
 
   if (!admin.token) return (
