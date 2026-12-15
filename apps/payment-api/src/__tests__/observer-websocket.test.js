@@ -68,4 +68,10 @@ describe('Observer WebSocket tunnel', () => {
     const out = await call('/api/v1/merchant/dashboard', '{}');
     assert.equal(out.status, 400);
   });
+
+  test('closing the socket takes the phone offline at once', async () => {
+    ws.close();
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(db.queryOne('SELECT last_heartbeat_at AS t FROM android_devices WHERE id = ?', [deviceId]).t, null);
+  });
 });

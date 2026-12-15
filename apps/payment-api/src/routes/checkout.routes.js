@@ -167,8 +167,14 @@ function sanitizePublicBranding(raw = {}) {
  *   timingEngine: import('@HPG/core').TimingEngine
  * }} ctx
  */
+/** A phone counts as online for this long after its last heartbeat (the app sends one every 3 s). */
+export function observerOnlineWindowSeconds() {
+  const ms = Number(process.env.OBSERVER_ONLINE_WINDOW_MS);
+  return Math.max(10, Math.round((Number.isFinite(ms) && ms > 0 ? ms : 10000) / 1000));
+}
+
 /**
- * New UPI sessions require a live SMS observer (Android heartbeat within 5 minutes,
+ * New UPI sessions require a live SMS observer (Android heartbeat within the online window,
  * or Google Messages connected). Gmail alone is supporting evidence and is not enough.
  * The gate is always on outside tests. Tests opt in with HPG_ENFORCE_OBSERVER_HEALTH=true.
  * Recovery: the next create succeeds once a heartbeat is fresh. In-flight sessions are not cancelled.
@@ -187,7 +193,7 @@ export function upiObserversAcceptingPayments(health) {
  * Healthy (WORKING) when the phone/SMS observer is up; Gmail alone is BUSY.
  * New UPI payments additionally require smsHealthy. Gmail alone does not accept new sessions.
  */
-export async function checkUpiServerHealth(ctx, enabledMethods = [], sellingMode = 'OFFLINE', merchantId = '00000000-0000-0000-0000-000000000001') {
+export async function checkUpiServerHealth(ctx, enabledMethods = [], sellingMode = 'OFFLINE', merchantId = '00000000-0000-0000-0000-000000000001', storeId = null) {
   // 0. Check False Narrative Dev Switch (Active for 10 minutes from enabling time)
   const productionLock = process.env.NODE_ENV === 'production' || process.env.HPG_MODE === 'production';
   try {
@@ -256,9 +262,10 @@ export async function checkUpiServerHealth(ctx, enabledMethods = [], sellingMode
       const activeAndroid = ctx.db.queryOne(`
         SELECT id, device_name, last_heartbeat_at
         FROM android_devices
-        WHERE is_active = 1 AND merchant_id = ? AND julianday(last_heartbeat_at) >= julianday('now', '-5 minutes')
+        WHERE is_active = 1 AND merchant_id = ? AND (? IS NULL OR store_id IS NULL OR store_id = ?)
+          AND julianday(last_heartbeat_at) >= julianday('now', ?)
         LIMIT 1
-      `, [merchantId]);
+      `, [merchantId, storeId, storeId, `-${observerOnlineWindowSeconds()} seconds`]);
       if (activeAndroid) {
         smsHealthy = true;
         smsReason = `Android SMS Gateway Active (${activeAndroid.device_name || 'Enrolled Device'})`;
@@ -428,7 +435,7 @@ export function registerCheckoutRoutes(server, ctx) {
       let last = '';
       const pushHealth = async () => {
         try {
-          const upiServerIndicator = await checkUpiServerHealth(ctx, [], 'ONLINE', session.merchantId);
+          const upiServerIndicator = await checkUpiServerHealth(ctx, [], 'ONLINE', session.merchantId, session.storeId);
           const next = JSON.stringify({ type: 'health', upiServerIndicator });
           if (next !== last && ws.readyState === ws.OPEN) ws.send(last = next);
           ws.ping();
@@ -648,6 +655,10 @@ export function registerCheckoutRoutes(server, ctx) {
       };
     }
 
+    // The payer sees the details the merchant sent for them (name, username, phone, email).
+    const pm = session.metadata?.payer;
+    const payer = pm ? { name: pm.name || '', username: pm.username || '', phone: pm.phone || '', email: pm.email || '' } : null;
+
     // Merchant metadata is merchant-private: only the owner (or the internal renderer)
     // may read it. The cancellation reason is exposed separately for the customer UI.
     const publicMetadata = isOwnerCaller ? (session.metadata || {}) : {};
@@ -712,7 +723,7 @@ export function registerCheckoutRoutes(server, ctx) {
       }
     }
 
-    const upiServerIndicator = await checkUpiServerHealth(ctx, enabledMethods, sellingMode, session.merchantId);
+    const upiServerIndicator = await checkUpiServerHealth(ctx, enabledMethods, sellingMode, session.merchantId, session.storeId);
 
     HttpServer.json(res, 200, {
       paymentId: session.id,
@@ -739,6 +750,7 @@ export function registerCheckoutRoutes(server, ctx) {
       sellingMode,
       enabledMethods,
       customer,
+      payer,
       hasActiveSessionConflict,
       conflictingSession,
       queuePosition: session.queuePosition || 0,
@@ -783,6 +795,13 @@ export function registerCheckoutRoutes(server, ctx) {
     if (!deviceAccess.allowed) {
       HttpServer.json(res, deviceAccess.statusCode || 409, deviceAccess.body);
       return;
+    }
+    if (session.status === PaymentStatus.INITIATED && observerHealthEnforced()) {
+      const health = await checkUpiServerHealth(ctx, [], 'ONLINE', session.merchantId, session.storeId);
+      if (!upiObserversAcceptingPayments(health)) {
+        HttpServer.json(res, 503, { error: 'UPI observers are offline. Payments are paused for this store.', code: 'OBSERVERS_UNHEALTHY', retryAfterSeconds: 10 });
+        return;
+      }
     }
     let queueResult = { status: session.status, queuePosition: session.queuePosition, expiresAt: session.expiresAt };
     const targetAccountId = session.receivingAccountId || ctx.accountRepo?.findActiveForMerchant(session.merchantId, session.storeId)?.id || session.metadata?.receivingAccountSnapshot?.id;

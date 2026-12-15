@@ -29,6 +29,12 @@
 | `PAYMENT_PROCESSING_WINDOW_MS` | `30000` | Duration of verification slot (30 seconds = 30,000ms) |
 | `PAYMENT_QUEUE_TIMEOUT_MS` | `600000` | How long a payment may wait in the UPI queue before it expires (10 minutes) |
 | `LATE_OBSERVATION_WINDOW_MS` | `1800000` | Safety window for matching late observations (30 minutes) |
+| `PAYMENT_GRACE_PERIOD_MS` | `5000` | Wait for a second source before confirming on the first alert. `0` confirms immediately; a later second source still upgrades the payment |
+| `HPG_VERIFICATION_POLICY` | `STANDARD` | `STANDARD`, `REQUIRE_DUAL_CHANNEL` (never auto-confirm on one source) or `SINGLE_CHANNEL_VALIDATED_GMAIL` |
+| `HPG_ENFORCE_OBSERVER_HEALTH` | on outside tests | Refuse new UPI payments while no phone/SMS observer is healthy; `true` forces it on |
+| `HPG_OBSERVER_CHANNEL` | `ALL` | `SMS_ONLY` stops the control center starting the Gmail observer |
+| `OBSERVER_ONLINE_WINDOW_MS` | `10000` | How long after its last heartbeat a phone counts as online. When it passes, or the phone's socket closes, the store stops taking new UPI payments. |
+| `OBSERVER_POLL_INTERVAL_MS` / `OBSERVER_SWEEP_COOLDOWN_MS` | `1500` / `2000` | Observer worker polling rhythm and the minimum gap between sweeps |
 | `ANDROID_ENROLLMENT_SECRET` | auto-generated | Secret used to authorize device QR pairing. If unset, a random value is created in `data/.secrets/android_enrollment_secret` |
 | `ADMIN_API_TOKEN` | auto-generated | Bearer token required by `/api/v1/admin/*` (the Merchant Admin page asks for it once per tab). If unset, a random value is created in `data/.secrets/admin_api_token` |
 | `OBSERVER_API_TOKEN` | auto-generated | Bearer token the local Gmail/SMS observers use to submit observations (`data/.secrets/observer_api_token`) |

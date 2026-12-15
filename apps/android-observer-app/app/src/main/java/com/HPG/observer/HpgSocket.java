@@ -37,7 +37,7 @@ final class HpgSocket {
     private static final String TAG = "HpgSocket";
     private static final String PATH = "/api/v1/observers/ws";
     private static final String GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
-    private static final long RECONNECT_GAP_MS = 5000;
+    private static final long RECONNECT_GAP_MS = 2000;
 
     /** Routes the gateway accepts over the socket. */
     static final Set<String> ROUTES = new HashSet<>(Arrays.asList(

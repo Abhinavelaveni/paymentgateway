@@ -336,7 +336,7 @@ export function registerPaymentRoutes(server, ctx) {
 
     const isCounterPayment = body.method === 'CASH_COUNTER' || body.method === 'CARD_COUNTER';
     if (!isCounterPayment && observerHealthEnforced()) {
-      const health = await checkUpiServerHealth(ctx, [], 'ONLINE', merchant.id);
+      const health = await checkUpiServerHealth(ctx, [], 'ONLINE', merchant.id, storeId);
       if (!upiObserversAcceptingPayments(health)) {
         HttpServer.json(res, 503, {
           error: 'UPI observers are offline. New payments are not accepted until the SMS observer heartbeat is fresh.',
@@ -344,7 +344,7 @@ export function registerPaymentRoutes(server, ctx) {
           smsHealthy: Boolean(health.smsHealthy),
           gmailHealthy: Boolean(health.gmailHealthy),
           retryAfterSeconds: 60,
-          recovery: 'Pair or reconnect the Android or Google Messages observer. A heartbeat within 5 minutes allows new UPI sessions. In-flight sessions are left to their existing timers.'
+          recovery: 'Pair or reconnect the Android or Google Messages observer. A fresh heartbeat (within about 10 seconds) allows new UPI sessions. In-flight sessions are left to their existing timers.'
         });
         return;
       }
@@ -419,8 +419,17 @@ export function registerPaymentRoutes(server, ctx) {
     const shouldActivateNow = isCounterPayment || isExplicitTestAutoActivate;
     const initialStatus = isCounterPayment ? PaymentStatus.ACTIVE : PaymentStatus.INITIATED;
 
+    // Who is paying (from the merchant's create call); shown to the payer on checkout.
+    const c = body.customer && typeof body.customer === 'object' ? body.customer : {};
+    const payer = {
+      name: String(c.name || '').trim().slice(0, 60),
+      username: String(c.username || c.userName || '').trim().slice(0, 60),
+      email: String(c.email || '').trim().slice(0, 100),
+      phone: String(c.phoneNumber || c.mobileNumber || '').trim().slice(0, 20)
+    };
     const sessionMetadata = {
       ...(body.metadata || {}),
+      ...(payer.name || payer.username || payer.email || payer.phone ? { payer } : {}),
       ...(receivingAccountSnapshot ? { receivingAccountSnapshot } : {})
     };
 

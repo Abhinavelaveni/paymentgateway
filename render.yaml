@@ -3,7 +3,7 @@
 # privately on the same instance. See docs/DEPLOYMENT.md ("Deploy on Render").
 services:
   - type: web
-    name: HPG-pg
+    name: HPG
     runtime: node
     # --include=dev: NODE_ENV=production would otherwise skip TypeScript and the Next build tooling.
     buildCommand: npm ci --include=dev && npm run build && npm run build -w @HPG/web

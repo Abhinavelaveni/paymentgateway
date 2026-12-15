@@ -29,19 +29,6 @@ export function useCheckout(paymentId: string) {
   const [duplicate, setDuplicate] = useState<Record<string, unknown> | null>(null);
   const [method, setMethod] = useState<PaymentMethod>("UPI");
   const deviceRetried = useRef(false);
-  const [guestName, setGuestNameState] = useState("");
-  useEffect(() => {
-    try {
-      setGuestNameState(localStorage.getItem("HPG.guest.name") || "");
-    } catch {}
-  }, []);
-  const setGuestName = useCallback((n: string) => {
-    const clean = n.replace(/[^\p{L}\p{N} .-]/gu, "").trim().slice(0, 30);
-    setGuestNameState(clean);
-    try {
-      localStorage.setItem("HPG.guest.name", clean);
-    } catch {}
-  }, []);
 
   const stateRef = useRef<CheckoutState | null>(null);
   const hooked = useRef<Set<string>>(new Set());
@@ -196,12 +183,12 @@ export function useCheckout(paymentId: string) {
     };
   }, [paymentId, loadState]);
 
-  // Start checkout with the customer's name; no account or messaging login is required.
-  const signedIn = guestName.trim().length > 0;
+  // Checkout starts on its own; no name or login is asked for.
+  const signedIn = true;
   const starting = useRef(false);
   const startAttempts = useRef(0);
   useEffect(() => {
-    if (!guestName || state?.status !== "INITIATED" || starting.current || startAttempts.current >= 5) return;
+    if (state?.status !== "INITIATED" || starting.current || startAttempts.current >= 5) return;
     starting.current = true;
     startAttempts.current += 1;
     (async () => {
@@ -210,7 +197,7 @@ export function useCheckout(paymentId: string) {
         await fetch(`/api/v1/checkout/${paymentId}/start`, {
           method: "POST",
           headers: apiHeaders(null, { "Content-Type": "application/json" }),
-          body: JSON.stringify({ name: guestName }),
+          body: JSON.stringify({}),
         });
         await loadState();
       } catch {
@@ -218,7 +205,7 @@ export function useCheckout(paymentId: string) {
         starting.current = false;
       }
     })();
-  }, [guestName, state?.status, paymentId, loadState]);
+  }, [state?.status, paymentId, loadState]);
 
   const customer = state?.customer as Customer | null | undefined;
 
@@ -266,8 +253,6 @@ export function useCheckout(paymentId: string) {
     method,
     setMethod,
     signedIn,
-    guestName,
-    setGuestName,
     customer,
     loadState,
     emitHook,

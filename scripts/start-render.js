@@ -19,6 +19,8 @@ import { runMigrations } from '../packages/db/src/migrate.js';
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const publicPort = String(process.env.PORT || 10000);
 const apiPort = String(process.env.PAYMENT_API_PORT || 6100);
+// 0.0.0.0 for Render. Behind a reverse proxy on the same machine (CloudPanel/Nginx) set 127.0.0.1.
+const publicHost = process.env.HPG_PUBLIC_BIND_HOST || '0.0.0.0';
 
 // Render injects RENDER_EXTERNAL_URL (https://<service>.onrender.com).
 const publicUrl = (process.env.PUBLIC_APP_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/+$/, '');
@@ -68,7 +70,7 @@ run('payment-api', fork(path.join(rootDir, 'apps/payment-api/src/index.js'), [],
 
 // 2. Next.js public entry point.
 const nextBin = path.join(rootDir, 'node_modules', 'next', 'dist', 'bin', 'next');
-run('web', spawn(process.execPath, [nextBin, 'start', '-p', publicPort, '-H', '0.0.0.0'], {
+run('web', spawn(process.execPath, [nextBin, 'start', '-p', publicPort, '-H', publicHost], {
   cwd: path.join(rootDir, 'apps', 'web'),
   env: {
     ...process.env,

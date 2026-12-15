@@ -36,6 +36,11 @@ Set `CHECKOUT_PUBLIC_URL`, `BASE_CHECKOUT_URL`, `BASE_PAYMENT_API_URL`, and/or `
 the public URLs actually used by the deployment. Never expose internal service URLs or secrets in
 browser JavaScript.
 
+## VPS with CloudPanel
+
+One Node.js site behind CloudPanel's Nginx, run by PM2 from `ecosystem.config.cjs`. Step by step:
+[DEPLOY_CLOUDPANEL.md](DEPLOY_CLOUDPANEL.md).
+
 ## Render
 
 `render.yaml` defines one native Node web service with automatic source deployment disabled.

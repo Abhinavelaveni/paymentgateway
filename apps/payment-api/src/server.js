@@ -28,6 +28,8 @@ export class HttpServer {
     this.routes = [];
     this.guards = [];
     this.sseClients = new Map(); // sessionId -> Set of res objects
+    this.observerSockets = new Map(); // deviceId -> open observer sockets
+    this.onObserverOffline = null; // (deviceId) => void, set by the app
   }
 
   /**
@@ -217,6 +219,7 @@ export class HttpServer {
     let inFlight = 0;
     let alive = true;
     let lastBeat = null; // the phone's last accepted heartbeat, replayed on every pong
+    let deviceId = null;
     const ping = setInterval(() => {
       if (!alive) { ws.terminate(); return; }
       alive = false;
@@ -229,7 +232,18 @@ export class HttpServer {
       if (lastBeat) this.dispatch('POST', OBSERVER_HEARTBEAT, lastBeat.headers, lastBeat.body, socket);
     });
     ws.on('error', () => {});
-    ws.on('close', () => clearInterval(ping));
+    ws.on('close', () => {
+      clearInterval(ping);
+      // The phone's connection dropped: stop its store taking payments now, not after the heartbeat times out.
+      if (deviceId) {
+        const n = (this.observerSockets.get(deviceId) || 1) - 1;
+        if (n > 0) this.observerSockets.set(deviceId, n);
+        else {
+          this.observerSockets.delete(deviceId);
+          this.onObserverOffline?.(deviceId);
+        }
+      }
+    });
     ws.on('message', async (data) => {
       let msg;
       try { msg = JSON.parse(data.toString()); } catch { return; }
@@ -248,7 +262,13 @@ export class HttpServer {
       inFlight++;
       try {
         const out = await this.dispatch('POST', msg.path, headers, msg.body, socket);
-        if (msg.path === OBSERVER_HEARTBEAT && out.status === 200) lastBeat = { headers, body: msg.body };
+        if (msg.path === OBSERVER_HEARTBEAT && out.status === 200) {
+          lastBeat = { headers, body: msg.body };
+          if (!deviceId && headers['x-device-id']) {
+            deviceId = headers['x-device-id'];
+            this.observerSockets.set(deviceId, (this.observerSockets.get(deviceId) || 0) + 1);
+          }
+        }
         reply(out.status, out.body);
       } finally {
         inFlight--;

@@ -132,6 +132,10 @@ export function createPaymentApp(customDb = null, options = {}) {
   });
 
   const server = new HttpServer();
+  // A phone whose socket closed is offline at once; its next heartbeat brings it back.
+  server.onObserverOffline = (deviceId) => {
+    try { db.execute('UPDATE android_devices SET last_heartbeat_at = NULL WHERE id = ?', [deviceId]); } catch {}
+  };
   server.use((req, res, pathname, url) => authGuard(req, res, pathname, url, merchantUserRepo));
   let checkoutBaseUrl = process.env.CHECKOUT_PUBLIC_URL
     || process.env.PUBLIC_APP_URL

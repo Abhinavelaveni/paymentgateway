@@ -28,7 +28,6 @@ import {
 } from "@/lib/merchant-bridge";
 import { composeQrCard, saveImage } from "@/lib/save-qr";
 import { useCheckout } from "@/lib/use-checkout";
-import { NameGate } from "./name-gate";
 import { Logo } from "@/components/logo";
 import { toJpegDataUrl } from "@/lib/image";
 
@@ -453,7 +452,15 @@ export default function CheckoutClient({ paymentId }: { paymentId: string }) {
     </Card>
   );
 
-  const accountBar = signedIn && customer && (
+  const payer = state?.payer;
+  const accountBar = payer ? (
+    <div className="space-y-1 rounded-md border p-3 text-sm" data-testid="payer-info">
+      {payer.name && <Row label="Name" value={payer.name} />}
+      {payer.username && <Row label="Username" value={payer.username} />}
+      {payer.phone && <Row label="Phone" value={payer.phone} />}
+      {payer.email && <Row label="Email" value={payer.email} />}
+    </div>
+  ) : signedIn && customer && (
     <div className="flex items-center justify-between text-xs text-muted-foreground">
       <span className="inline-flex items-center gap-1">
         <User className="size-3.5" />
@@ -495,14 +502,6 @@ export default function CheckoutClient({ paymentId }: { paymentId: string }) {
     );
   } else if (isTerminal) {
     body = <TerminalView state={state} embedded={embedded} onRetry={retryNewPayment} paymentId={paymentId} />;
-  } else if (!signedIn) {
-    body = (
-      <Card data-testid="name-gate">
-        <CardContent className="p-5">
-          <NameGate onSubmit={c.setGuestName} />
-        </CardContent>
-      </Card>
-    );
   } else if (blocked) {
     body = (
       <Card className="border-destructive" data-testid="view-blocked">
@@ -590,7 +589,16 @@ export default function CheckoutClient({ paymentId }: { paymentId: string }) {
           </Tabs>
         )}
 
-        {c.method === "UPI" && (
+        {c.method === "UPI" && tier === "RED" && (
+          <Card data-testid="upi-paused">
+            <CardContent className="p-5 text-sm">
+              <div className="font-semibold">Payments are paused</div>
+              <div className="text-muted-foreground">This store cannot accept UPI payments right now. Please try again in a moment; this page will update by itself.</div>
+            </CardContent>
+          </Card>
+        )}
+
+        {c.method === "UPI" && tier !== "RED" && (
           <Card data-testid="view-upi">
             <CardContent className="flex flex-col items-center gap-3 p-4 sm:gap-4 sm:p-6">
               <div className="flex items-center gap-2 text-lg font-semibold" data-testid="upi-timer">

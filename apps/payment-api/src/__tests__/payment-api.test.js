@@ -97,6 +97,7 @@ describe('Payment API End-to-End HTTP Integration Tests', () => {
         amount: '200.00',
         currency: 'INR',
         returnUrl: 'https://merchant.example/success',
+        customer: { name: 'Ravi Kumar', username: 'ravi01', email: 'ravi@example.com', phoneNumber: '9876543210' },
         autoActivate: true
       }
     });
@@ -132,6 +133,8 @@ describe('Payment API End-to-End HTTP Integration Tests', () => {
     assert.equal(stateA.body.status, PaymentStatus.ACTIVE);
     assert.ok(stateA.body.upiUri.startsWith('upi://pay?'));
     assert.equal(stateA.body.canClickPaymentDone, true);
+    // The payer sees who the payment is for, as sent by the merchant.
+    assert.deepEqual(stateA.body.payer, { name: 'Ravi Kumar', username: 'ravi01', email: 'ravi@example.com', phone: '9876543210' });
     assert.ok(stateA.body.timeRemainingSeconds > 0);
 
     // 4. Customer A clicks "PAYMENT DONE — CHECK MY PAYMENT"

@@ -52,6 +52,8 @@ export interface CheckoutState {
   merchantName?: string;
   branding?: Branding;
   customer?: Customer | null;
+  /** Who the payment is for, as the merchant sent them. */
+  payer?: { name: string; username: string; email: string; phone: string } | null;
   sellingMode?: "ONLINE" | "OFFLINE";
   enabledMethods?: PaymentMethod[];
   upiUri?: string;

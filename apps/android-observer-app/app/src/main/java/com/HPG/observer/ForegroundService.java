@@ -7,6 +7,8 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.net.ConnectivityManager;
+import android.net.Network;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -47,28 +49,47 @@ public class ForegroundService extends Service {
         Notification notification = buildPersistentNotification();
         startForeground(NOTIFICATION_ID, notification);
 
-        // 3. Heartbeat loop (every 30 seconds)
+        // 3. Heartbeat loop (every 3 seconds, over the live socket), plus one the moment the
+        // network comes back, so the gateway sees this phone online or offline within seconds.
         heartbeatHandler = new Handler(Looper.getMainLooper());
         heartbeatRunnable = new Runnable() {
             @Override
             public void run() {
-                if (apiClient.isPaired()) {
-                    new Thread(new Runnable() {
-                        @Override
-                        public void run() {
-                            gatewayReachable = apiClient.sendHeartbeat();
-                            if (gatewayReachable) apiClient.flushOutbox();
-                            showStatus();
-                        }
-                    }).start();
-                } else {
-                    showStatus();
-                }
-                heartbeatHandler.postDelayed(this, 30000);
+                beat();
+                heartbeatHandler.postDelayed(this, 3000);
             }
         };
-        heartbeatHandler.postDelayed(heartbeatRunnable, 5000);
+        heartbeatHandler.postDelayed(heartbeatRunnable, 2000);
+        try {
+            networkCallback = new ConnectivityManager.NetworkCallback() {
+                @Override
+                public void onAvailable(Network network) {
+                    beat();
+                }
+            };
+            ((ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE)).registerDefaultNetworkCallback(networkCallback);
+        } catch (Exception e) {
+            Log.w(TAG, "network callback: " + e.getMessage());
+        }
         Log.i(TAG, "HPG Foreground Service started successfully.");
+    }
+
+    private ConnectivityManager.NetworkCallback networkCallback;
+
+    /** One heartbeat, then any saved alerts. Safe to call from any thread. */
+    private void beat() {
+        if (!apiClient.isPaired()) {
+            showStatus();
+            return;
+        }
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                gatewayReachable = apiClient.sendHeartbeat();
+                if (gatewayReachable) apiClient.flushOutbox();
+                showStatus();
+            }
+        }).start();
     }
 
     @Override
@@ -145,6 +166,11 @@ public class ForegroundService extends Service {
         super.onDestroy();
         if (heartbeatHandler != null && heartbeatRunnable != null) {
             heartbeatHandler.removeCallbacks(heartbeatRunnable);
+        }
+        if (networkCallback != null) {
+            try {
+                ((ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE)).unregisterNetworkCallback(networkCallback);
+            } catch (Exception ignored) {}
         }
         if (wakeLock != null && wakeLock.isHeld()) {
             try {
