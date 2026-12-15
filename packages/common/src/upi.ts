@@ -16,7 +16,7 @@ export interface BuildUpiUriOptions {
 export function isValidVpa(vpa: string): boolean {
   if (!vpa || typeof vpa !== 'string') return false;
   const clean = vpa.trim();
-  return /^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z0-9.\-_]{2,64}$/.test(clean);
+  return /^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,20}$/.test(clean);
 }
 
 /**

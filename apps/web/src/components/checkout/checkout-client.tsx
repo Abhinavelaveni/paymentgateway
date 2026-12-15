@@ -301,6 +301,19 @@ export default function CheckoutClient({ paymentId }: { paymentId: string }) {
     }
   }
 
+  function payeeUpiId() {
+    return new URLSearchParams((buildUpiIntent(state, paymentId) || "").split("?")[1] || "").get("pa") || "";
+  }
+
+  async function copyUpiId() {
+    try {
+      await navigator.clipboard.writeText(payeeUpiId());
+      toast.success("UPI ID copied. Paste it in your UPI app's Pay to UPI ID.");
+    } catch {
+      toast.error("Could not copy. Select the UPI ID and copy it by hand.");
+    }
+  }
+
   async function saveQr() {
     const qrSrc = byWallet && wallet ? wallet.image : upiQr.current?.querySelector("canvas")?.toDataURL("image/png");
     if (!qrSrc || !state) return toast.error("The QR is not ready yet. Try again in a moment.");
@@ -615,6 +628,17 @@ export default function CheckoutClient({ paymentId }: { paymentId: string }) {
                       ))}
                     </div>
                   </div>
+                  {payeeUpiId() && (
+                    <div className="w-full space-y-1.5 rounded-lg border bg-muted/40 p-2.5 text-xs" data-testid="upi-id-fallback">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="min-w-0 break-all">
+                          UPI ID: <b>{payeeUpiId()}</b>
+                        </span>
+                        <Button type="button" size="sm" variant="outline" onClick={copyUpiId} data-testid="btn-copy-upi">Copy</Button>
+                      </div>
+                      <p className="text-muted-foreground">App says the payment was declined? Some apps block links to personal UPI IDs. Copy the UPI ID and pay it from your app, or save the QR and scan it from your gallery.</p>
+                    </div>
+                  )}
                 </>
               )}
               <Button variant="outline" className="w-full" onClick={saveQr} data-testid="btn-save-qr">

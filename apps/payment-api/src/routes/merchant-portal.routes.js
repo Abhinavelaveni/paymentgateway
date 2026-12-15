@@ -207,7 +207,7 @@ export function registerMerchantPortalRoutes(server, ctx) {
     const body = await HttpServer.parseBody(req);
     const upiId = String(body.upiId || '').trim();
     if (!isValidVpa(upiId)) {
-      HttpServer.json(res, 400, { error: 'Enter a valid UPI ID, for example name@bank.' });
+      HttpServer.json(res, 400, { error: 'Enter a valid UPI ID that ends in a bank handle, for example name@okaxis or name@ybl. Email addresses are not UPI IDs.' });
       return;
     }
     if (!passwordConfirmed(res, user, body.currentPassword)) return;

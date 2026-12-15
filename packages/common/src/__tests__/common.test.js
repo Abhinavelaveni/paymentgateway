@@ -99,6 +99,8 @@ describe('@HPG/common Unit Tests', () => {
       assert.equal(isValidVpa('user.name-12@okhdfcbank'), true);
       assert.equal(isValidVpa('invalid-vpa-no-bank'), false);
       assert.equal(isValidVpa('@bank'), false);
+      assert.equal(isValidVpa('name@gmail.com'), false); // an email, not a UPI ID
+      assert.equal(isValidVpa('insaneeleven@ptyes'), true);
       assert.equal(isValidVpa(''), false);
     });
 

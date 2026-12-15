@@ -2,14 +2,14 @@ import { toRupeesString } from './money.js';
 
 /**
  * Validates whether a given string is a syntactically valid UPI Virtual Payment Address (VPA).
- * Format: username@bank
+ * Format: username@handle. The handle is letters only (okaxis, ybl, ptyes), so an email such as name@gmail.com is rejected.
  * @param {string} vpa
  * @returns {boolean}
  */
 export function isValidVpa(vpa) {
   if (!vpa || typeof vpa !== 'string') return false;
   const clean = vpa.trim();
-  return /^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z0-9.\-_]{2,64}$/.test(clean);
+  return /^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,20}$/.test(clean);
 }
 
 /**
