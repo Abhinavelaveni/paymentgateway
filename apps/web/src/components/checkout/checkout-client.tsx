@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { QRCodeCanvas } from "qrcode.react";
 import { toast, Toaster } from "sonner";
-import { AlertTriangle, Banknote, CheckCircle2, Clock, CreditCard, HelpCircle, Loader2, ShieldCheck, User, XCircle, Smartphone, Download } from "lucide-react";
+import { AlertTriangle, Banknote, CheckCircle2, Clock, CreditCard, HelpCircle, Loader2, ShieldCheck, User, XCircle, Download } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,7 @@ import {
   sanitizeRedirectUrl,
   withoutUpiNote,
 } from "@/lib/merchant-bridge";
+import { composeQrCard, saveImage } from "@/lib/save-qr";
 import { useCheckout } from "@/lib/use-checkout";
 import { NameGate } from "./name-gate";
 import { Logo } from "@/components/logo";
@@ -277,25 +278,49 @@ export default function CheckoutClient({ paymentId }: { paymentId: string }) {
     }
   }
 
-  // Plain upi://pay link with the order note, as in github.com/HPG-pg/HPG-PG: the phone offers its UPI apps.
-  function openUpiApp() {
+  // Opens the chosen app straight on the payment. Android: an intent aimed at that app's package, with its
+  // Play Store page as the fallback when it is not installed. shortcut: iOS only knows gpay:// here; other apps
+  // get the generic upi:// link, upgrade when their iOS schemes are confirmed.
+  const UPI_APPS = [
+    { id: "gpay", label: "Google Pay", icon: "/icons/gpay.png", pkg: "com.google.android.apps.nbu.paisa.user", ios: "gpay://upi/pay" },
+    { id: "amazonpay", label: "Amazon Pay", icon: "/icons/amazonpay.png", pkg: "in.amazon.mShop.android.shopping", ios: "" },
+    { id: "mobikwik", label: "MobiKwik", icon: "/icons/mobikwik.svg", pkg: "com.mobikwik_new", ios: "" },
+  ];
+  function openUpiApp(app: (typeof UPI_APPS)[number]) {
     const upiUri = buildUpiIntent(state, paymentId);
     if (!upiUri) return;
-    const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.innerWidth <= 767;
-    if (!mobile) {
-      toast("Open this checkout on your phone to pay with PhonePe.");
-      return;
+    const query = upiUri.slice("upi://pay?".length);
+    const ua = navigator.userAgent;
+    if (/Android/i.test(ua)) {
+      const store = encodeURIComponent(`https://play.google.com/store/apps/details?id=${app.pkg}`);
+      window.location.assign(`intent://pay?${query}#Intent;scheme=upi;package=${app.pkg};S.browser_fallback_url=${store};end`);
+    } else if (/iPhone|iPad|iPod/i.test(ua)) {
+      window.location.assign(app.ios ? `${app.ios}?${query}` : upiUri);
+    } else {
+      toast(`Open this checkout on your phone to pay with ${app.label}.`);
     }
-    window.location.assign(upiUri);
   }
 
-  function saveQr() {
-    const image = byWallet && wallet ? wallet.image : upiQr.current?.querySelector("canvas")?.toDataURL("image/png");
-    if (!image) return;
-    const link = document.createElement("a");
-    link.href = image;
-    link.download = `payment-qr-${paymentId}.${image.match(/^data:image\/(\w+)/)?.[1] ?? "png"}`;
-    link.click();
+  async function saveQr() {
+    const qrSrc = byWallet && wallet ? wallet.image : upiQr.current?.querySelector("canvas")?.toDataURL("image/png");
+    if (!qrSrc || !state) return toast.error("The QR is not ready yet. Try again in a moment.");
+    try {
+      const upi = new URLSearchParams((buildUpiIntent(state, paymentId) || "").split("?")[1] || "");
+      const rows: Array<[string, string]> = [["Order", `#${state.orderId ?? state.id}`]];
+      if (refCode) rows.push(["Reference", refCode]);
+      if (!byWallet && upi.get("pa")) rows.push(["Pay to (UPI ID)", upi.get("pa") as string]);
+      rows.push(["Payment ID", paymentId.slice(0, 8)]);
+      const blob = await composeQrCard(qrSrc, {
+        merchant: state.merchantName || "Merchant",
+        amount: String(state.amount ?? ""),
+        rows,
+        footer: `Pay exactly ₹${state.amount}. Scan with any UPI app.`,
+      });
+      const how = await saveImage(blob, `payment-qr-${paymentId.slice(0, 8)}.png`);
+      toast.success(how === "downloaded" ? "QR saved to your downloads." : "Choose Save to gallery or Save image.");
+    } catch {
+      toast.error("Could not save the QR. Take a screenshot of it instead.");
+    }
   }
 
   // ---------- render ----------
@@ -572,16 +597,31 @@ export default function CheckoutClient({ paymentId }: { paymentId: string }) {
                   <div ref={upiQr} className="w-full max-w-[250px] rounded-xl border bg-white p-1" data-testid="upi-qr">
                     <QRCodeCanvas value={withoutUpiNote(buildUpiIntent(state, paymentId)) || "upi://pay"} size={240} marginSize={4} style={{ width: "100%", height: "auto" }} />
                   </div>
-                  <Button size="lg" className="w-full" onClick={openUpiApp} data-testid="btn-open-phonepe">
-                    <Smartphone className="size-4" /> Pay with PhonePe / UPI app
-                  </Button>
+                  <div className="w-full space-y-2" data-testid="upi-apps">
+                    <div className="text-center text-sm font-medium">Pay with UPI apps</div>
+                    <div className="grid grid-cols-3 gap-2">
+                      {UPI_APPS.map((app) => (
+                        <button
+                          key={app.id}
+                          type="button"
+                          onClick={() => openUpiApp(app)}
+                          data-testid={`btn-pay-${app.id}`}
+                          className="flex flex-col items-center gap-1.5 rounded-xl border bg-card p-3 text-xs font-medium transition hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={app.icon} alt="" className="size-10 rounded-lg object-contain" />
+                          {app.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </>
               )}
               <Button variant="outline" className="w-full" onClick={saveQr} data-testid="btn-save-qr">
                 <Download className="size-4" /> Save QR
               </Button>
               <ol className="w-full list-decimal space-y-1 pl-5 text-sm text-muted-foreground" data-testid="upi-instructions">
-                <li>{byWallet && wallet ? `Scan this QR with ${wallet.label}, or save it and open it there.` : "Tap the button above, or save the QR and scan it from your gallery in your UPI app."}</li>
+                <li>{byWallet && wallet ? `Scan this QR with ${wallet.label}, or save it and open it there.` : "Tap your UPI app above, or save the QR and scan it from your gallery in your UPI app."}</li>
                 <li>Pay exactly ₹{state.amount}.</li>
                 <li>{byWallet && wallet ? "Upload a screenshot of the successful payment below. The store will check it." : "If the payment is not verified, take a screenshot of the successful payment and upload it below."}</li>
               </ol>
