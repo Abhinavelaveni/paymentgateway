@@ -1,0 +1,24 @@
+node_modules/
+.next/
+dist/
+*.tsbuildinfo
+
+# Secrets and runtime data: never commit
+.env
+.env.*
+!.env.example
+data/*
+!data/.gitkeep
+*.keystore
+*.jks
+
+/logs/
+*.log
+*.apk
+# The phone app that /admin serves for download must reach Render through git.
+!apps/payment-api/public/hpg-payment-observer.apk
+*.aar
+.tmp_apk_build/
+.gradle/
+.claude/
+.DS_Store
