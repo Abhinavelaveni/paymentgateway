@@ -76,7 +76,9 @@ export class HttpServer {
     const combinedPayload = namedPayload + defaultPayload;
     for (const res of clients) {
       try {
-        res.write(combinedPayload);
+        // WebSocket clients sit in the same set as SSE responses.
+        if (typeof res.send === 'function') res.send(safeJson({ type: event, ...data, event }));
+        else res.write(combinedPayload);
       } catch {
         clients.delete(res);
       }
@@ -176,7 +178,7 @@ export class HttpServer {
    * Creates native HTTP server.
    */
   createServer() {
-    return http.createServer(async (req, res) => {
+    const httpServer = http.createServer(async (req, res) => {
       // Handle CORS preflight
       if (req.method === 'OPTIONS') {
         res.writeHead(204, {
@@ -236,5 +238,10 @@ export class HttpServer {
       // Not found
       HttpServer.json(res, 404, { error: `Route not found: ${method} ${pathname}` });
     });
+    httpServer.on('upgrade', (req, socket, head) => {
+      if (this.upgradeHandler) this.upgradeHandler(req, socket, head);
+      else socket.destroy();
+    });
+    return httpServer;
   }
 }

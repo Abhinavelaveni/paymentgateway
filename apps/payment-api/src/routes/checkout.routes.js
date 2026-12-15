@@ -1,3 +1,4 @@
+import { WebSocketServer } from 'ws';
 import { HttpServer } from '../server.js';
 import { parseImageDataUrl } from '../image-upload.js';
 import { toRupeesString, buildUpiUri, orderReferenceCode, isUniquePaiseEnabled, PaymentStatus, PaymentMethod, UPI_PROVIDERS, isInternalServiceRequest, isValidTransition, getObserverToken } from '@youpi/common';
@@ -183,7 +184,7 @@ export function upiObserversAcceptingPayments(health) {
 }
 
 /**
- * Healthy (WORKING) only when both Gmail and an SMS observer are up.
+ * Healthy (WORKING) when the phone/SMS observer is up; Gmail alone is BUSY.
  * New UPI payments additionally require smsHealthy. Gmail alone does not accept new sessions.
  */
 export async function checkUpiServerHealth(ctx, enabledMethods = [], sellingMode = 'OFFLINE', merchantId = '00000000-0000-0000-0000-000000000001') {
@@ -255,9 +256,9 @@ export async function checkUpiServerHealth(ctx, enabledMethods = [], sellingMode
       const activeAndroid = ctx.db.queryOne(`
         SELECT id, device_name, last_heartbeat_at
         FROM android_devices
-        WHERE is_active = 1 AND last_heartbeat_at >= datetime('now', '-5 minutes')
+        WHERE is_active = 1 AND merchant_id = ? AND julianday(last_heartbeat_at) >= julianday('now', '-5 minutes')
         LIMIT 1
-      `);
+      `, [merchantId]);
       if (activeAndroid) {
         smsHealthy = true;
         smsReason = `Android SMS Gateway Active (${activeAndroid.device_name || 'Enrolled Device'})`;
@@ -363,32 +364,32 @@ export async function checkUpiServerHealth(ctx, enabledMethods = [], sellingMode
   }
 
   // 3-Tier Health Model:
-  // Green: Both SMS + Gmail connected -> healthy
-  // Yellow: Either SMS OR Gmail connected -> extra processing time
+  // Green: phone/SMS observer connected -> healthy (Gmail is optional extra evidence)
+  // Yellow: only Gmail connected -> extra processing time
   // Red: Neither connected -> server facing issues
   const hasCash = sellingMode !== 'ONLINE' && enabledMethods.includes('CASH_COUNTER');
 
-  if (smsHealthy && gmailHealthy) {
+  if (smsHealthy) {
     return {
       status: 'WORKING',
       tier: 'GREEN',
       label: 'Server Is Working',
       isWorking: true,
-      reason: 'All observers active: Gmail OAuth polling & SMS Gateway connected',
+      reason: gmailHealthy ? 'All observers active: Gmail OAuth polling & SMS Gateway connected' : smsReason,
       smsHealthy: true,
-      gmailHealthy: true,
+      gmailHealthy,
       warning: null,
       recommendedAlternative: null
     };
   }
 
-  if (smsHealthy || gmailHealthy) {
+  if (gmailHealthy) {
     return {
       status: 'BUSY',
       tier: 'YELLOW',
       label: 'UPI Server Busy',
       isWorking: true,
-      reason: smsHealthy ? 'SMS observer active, Gmail observer offline' : 'Gmail observer active, SMS observer offline',
+      reason: 'Gmail observer active, SMS observer offline',
       smsHealthy,
       gmailHealthy,
       warning: 'Your payment may go through extra processing seconds.',
@@ -410,6 +411,42 @@ export async function checkUpiServerHealth(ctx, enabledMethods = [], sellingMode
 }
 
 export function registerCheckoutRoutes(server, ctx) {
+  // WebSocket /api/v1/checkout/:id/ws: payment events plus live observer health.
+  const sockets = new WebSocketServer({ noServer: true, maxPayload: 1024 });
+  server.upgradeHandler = (req, socket, head) => {
+    const url = new URL(req.url, 'http://localhost');
+    const id = url.pathname.match(/^\/api\/v1\/checkout\/([^/]+)\/ws$/)?.[1];
+    const session = id ? ctx.sessionRepo.findById(id) : null;
+    req.query = Object.fromEntries(url.searchParams);
+    if (!session || !checkSessionDeviceAccess(session, req, null, ctx).allowed) {
+      socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+      return;
+    }
+    sockets.handleUpgrade(req, socket, head, (ws) => {
+      if (!server.sseClients.has(id)) server.sseClients.set(id, new Set());
+      server.sseClients.get(id).add(ws);
+      let last = '';
+      const pushHealth = async () => {
+        try {
+          const upiServerIndicator = await checkUpiServerHealth(ctx, [], 'ONLINE', session.merchantId);
+          const next = JSON.stringify({ type: 'health', upiServerIndicator });
+          if (next !== last && ws.readyState === ws.OPEN) ws.send(last = next);
+          ws.ping();
+        } catch {}
+      };
+      const timer = setInterval(pushHealth, 5000);
+      timer.unref?.();
+      pushHealth();
+      ws.on('error', () => {});
+      ws.on('close', () => {
+        clearInterval(timer);
+        const set = server.sseClients.get(id);
+        set?.delete(ws);
+        if (set?.size === 0) server.sseClients.delete(id);
+      });
+    });
+  };
+
   // GET /api/v1/checkout/:id/state
   server.get('/api/v1/checkout/:id/state', async (req, res, params) => {
     const session = ctx.sessionRepo.findById(params.id);

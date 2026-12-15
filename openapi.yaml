@@ -143,6 +143,28 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /api/v1/checkout/{id}/ws:
+    get:
+      summary: Live Checkout Updates (WebSocket)
+      description: |
+        WebSocket upgrade. Sends JSON messages: payment events, and {"type":"health","upiServerIndicator":{...}}
+        on connect and whenever observer health changes. UI updates only; fulfil orders from the webhook.
+      operationId: checkoutWebSocket
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: deviceId
+          in: query
+          schema: { type: string }
+        - name: deviceToken
+          in: query
+          schema: { type: string }
+      responses:
+        '101': { description: Switching Protocols }
+        '403': { description: Unknown session or a different device }
+
 components:
   schemas:
     CreatePaymentRequest:

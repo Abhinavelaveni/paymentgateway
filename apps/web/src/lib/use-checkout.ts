@@ -152,7 +152,7 @@ export function useCheckout(paymentId: string) {
   // Realtime stream.
   useEffect(() => {
     let closed = false;
-    let es: EventSource | null = null;
+    let ws: WebSocket | null = null;
     let retry: ReturnType<typeof setTimeout> | undefined;
 
     const connect = async () => {
@@ -163,12 +163,15 @@ export function useCheckout(paymentId: string) {
       if (dev.deviceId) params.set("deviceId", dev.deviceId);
       if (dev.deviceToken) params.set("deviceToken", dev.deviceToken);
       const qs = params.toString();
-      es = new EventSource(`/api/v1/checkout/${paymentId}/stream${qs ? `?${qs}` : ""}`);
+      const scheme = window.location.protocol === "https:" ? "wss" : "ws";
+      ws = new WebSocket(`${scheme}://${window.location.host}/api/v1/checkout/${paymentId}/ws${qs ? `?${qs}` : ""}`);
       const onPayload = (event: MessageEvent) => {
         try {
           const data = JSON.parse(event.data);
           if (data && (data.error === "DUPLICATE_SESSION_DETECTED" || data.type === "DUPLICATE_SESSION_DETECTED")) {
             setDuplicate(data);
+          } else if (data?.type === "health") {
+            setState((prev) => (prev ? { ...prev, upiServerIndicator: data.upiServerIndicator } : prev));
           } else if (data?.type === "STATE_CHANGE" && data.payload) {
             stateRef.current = data.payload;
             setState(data.payload);
@@ -179,23 +182,9 @@ export function useCheckout(paymentId: string) {
           loadState();
         }
       };
-      es.onmessage = onPayload;
-      for (const name of [
-        "status_change",
-        "state_change",
-        "account_blocked",
-        "fraud_detected",
-        "counter_payment_confirmed",
-        "counter_payment_declined",
-        "payment_success",
-        "queue_cleared",
-        "session_expired",
-      ]) {
-        es.addEventListener(name, onPayload as EventListener);
-      }
-      es.onerror = () => {
-        es?.close();
-        es = null;
+      ws.onmessage = onPayload;
+      ws.onclose = () => {
+        ws = null;
         if (!closed) retry = setTimeout(connect, 3000);
       };
     };
@@ -203,7 +192,7 @@ export function useCheckout(paymentId: string) {
     return () => {
       closed = true;
       if (retry) clearTimeout(retry);
-      es?.close();
+      ws?.close();
     };
   }, [paymentId, loadState]);
 

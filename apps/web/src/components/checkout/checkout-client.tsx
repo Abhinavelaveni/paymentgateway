@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { QRCodeSVG } from "qrcode.react";
+import { QRCodeCanvas } from "qrcode.react";
 import { toast, Toaster } from "sonner";
-import { AlertTriangle, Banknote, CheckCircle2, Clock, CreditCard, HelpCircle, Loader2, ShieldCheck, User, XCircle, Smartphone } from "lucide-react";
+import { AlertTriangle, Banknote, CheckCircle2, Clock, CreditCard, HelpCircle, Loader2, ShieldCheck, User, XCircle, Smartphone, Download } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -89,6 +89,7 @@ export default function CheckoutClient({ paymentId }: { paymentId: string }) {
   const [helpOpen, setHelpOpen] = useState(false);
   const [processing, setProcessing] = useState(false);
   const screenshotInput = useRef<HTMLInputElement>(null);
+  const upiQr = useRef<HTMLDivElement>(null);
   const [wallet, setWallet] = useState<{ label: string; image: string } | null>(null);
   const [byWallet, setByWallet] = useState(false);
   useEffect(() => {
@@ -288,6 +289,15 @@ export default function CheckoutClient({ paymentId }: { paymentId: string }) {
     window.location.assign(upiUri);
   }
 
+  function saveQr() {
+    const image = byWallet && wallet ? wallet.image : upiQr.current?.querySelector("canvas")?.toDataURL("image/png");
+    if (!image) return;
+    const link = document.createElement("a");
+    link.href = image;
+    link.download = `payment-qr-${paymentId}.${image.match(/^data:image\/(\w+)/)?.[1] ?? "png"}`;
+    link.click();
+  }
+
   // ---------- render ----------
   const shell = (children: React.ReactNode) => (
     <div className="checkout-shell min-h-screen bg-background" style={applyBrandColor(branding.primaryColor)}>
@@ -357,7 +367,7 @@ export default function CheckoutClient({ paymentId }: { paymentId: string }) {
           </div>
         )}
         <div className="order-1 min-w-0 flex-1">
-          <div className="truncate font-semibold" data-testid="merchant-name">
+          <div className="break-words font-semibold" data-testid="merchant-name">
             {state.merchantName || "Merchant Checkout"}
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -544,7 +554,7 @@ export default function CheckoutClient({ paymentId }: { paymentId: string }) {
 
         {c.method === "UPI" && (
           <Card data-testid="view-upi">
-            <CardContent className="flex flex-col items-center gap-4 p-6">
+            <CardContent className="flex flex-col items-center gap-3 p-4 sm:gap-4 sm:p-6">
               <div className="flex items-center gap-2 text-lg font-semibold" data-testid="upi-timer">
                 <Clock className="size-4" /> {upiTimerRemaining !== null ? (upiTimerRemaining <= 0 ? "Expired" : formatTime(upiTimerRemaining)) : "--:--"}
               </div>
@@ -559,16 +569,19 @@ export default function CheckoutClient({ paymentId }: { paymentId: string }) {
                 <img src={wallet.image} alt={`${wallet.label} QR code`} className="w-64 rounded-xl border bg-white p-3" data-testid="wallet-qr" />
               ) : (
                 <>
-                  <div className="rounded-xl border bg-white p-3" data-testid="upi-qr">
-                    <QRCodeSVG value={withoutUpiNote(buildUpiIntent(state, paymentId)) || "upi://pay"} size={240} marginSize={1} />
+                  <div ref={upiQr} className="w-full max-w-[250px] rounded-xl border bg-white p-1" data-testid="upi-qr">
+                    <QRCodeCanvas value={withoutUpiNote(buildUpiIntent(state, paymentId)) || "upi://pay"} size={240} marginSize={4} style={{ width: "100%", height: "auto" }} />
                   </div>
                   <Button size="lg" className="w-full" onClick={openUpiApp} data-testid="btn-open-phonepe">
                     <Smartphone className="size-4" /> Pay with PhonePe / UPI app
                   </Button>
                 </>
               )}
+              <Button variant="outline" className="w-full" onClick={saveQr} data-testid="btn-save-qr">
+                <Download className="size-4" /> Save QR
+              </Button>
               <ol className="w-full list-decimal space-y-1 pl-5 text-sm text-muted-foreground" data-testid="upi-instructions">
-                <li>{byWallet && wallet ? `Scan this QR with ${wallet.label}, or screenshot it and open it there.` : "Tap the button above, or take a screenshot of the QR and scan it in your UPI app."}</li>
+                <li>{byWallet && wallet ? `Scan this QR with ${wallet.label}, or save it and open it there.` : "Tap the button above, or save the QR and scan it from your gallery in your UPI app."}</li>
                 <li>Pay exactly ₹{state.amount}.</li>
                 <li>{byWallet && wallet ? "Upload a screenshot of the successful payment below. The store will check it." : "If the payment is not verified, take a screenshot of the successful payment and upload it below."}</li>
               </ol>

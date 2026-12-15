@@ -1,5 +1,10 @@
 const nextConfig = {
   poweredByHeader: false,
+  // Route handlers cannot upgrade, so the checkout WebSocket is proxied by Next itself.
+  async rewrites() {
+    const api = (process.env.PAYMENT_API_URL || "http://127.0.0.1:6100").replace(/\/+$/, "");
+    return { beforeFiles: [{ source: "/api/v1/checkout/:id/ws", destination: `${api}/api/v1/checkout/:id/ws` }] };
+  },
   async headers() {
     return [
       {

@@ -68,8 +68,20 @@ public class ManageActivity extends Activity {
                 return true;
             }
 
+            private boolean signedIn;
+
             @Override
             public void onPageFinished(WebView view, String url) {
+                // Hand the app's sign-in to the dashboard once, so the user is not asked twice.
+                Uri page = Uri.parse(url);
+                org.json.JSONObject session = new ApiClient(ManageActivity.this).getSession();
+                if (!signedIn && session != null && home.getScheme().equals(page.getScheme())
+                        && home.getAuthority().equals(page.getAuthority())) {
+                    signedIn = true;
+                    view.evaluateJavascript("if(!sessionStorage.getItem('youpi_merchant_session')){"
+                            + "sessionStorage.setItem('youpi_merchant_session'," + org.json.JSONObject.quote(session.toString())
+                            + ");location.reload()}", null);
+                }
                 // Browsers offer no clipboard over plain HTTP; route "Copy" through the app.
                 view.evaluateJavascript("if(!navigator.clipboard)Object.defineProperty(navigator,'clipboard',"
                         + "{value:{writeText:function(t){HPGApp.copy(String(t));return Promise.resolve()}}})", null);

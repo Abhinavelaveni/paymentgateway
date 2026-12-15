@@ -91,6 +91,74 @@ public class ApiClient {
         }
     }
 
+    public String getMerchantId() {
+        return prefs.getString("merchant_id", "");
+    }
+
+    /** The signed-in merchant user (token, user, merchant, stores), encrypted; null when signed out. */
+    public JSONObject getSession() {
+        String stored = getSecret("session");
+        if (stored == null) return null;
+        try {
+            return new JSONObject(stored);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public boolean saveSession(JSONObject session) {
+        try {
+            putSecret("session", session.toString());
+            return true;
+        } catch (Exception e) {
+            lastError = "Secure device storage error: " + e.getMessage();
+            return false;
+        }
+    }
+
+    public void clearSession() {
+        prefs.edit().remove("session").apply();
+    }
+
+    /** Revokes the merchant session. The device pairing is separate and stays. */
+    public void logout() {
+        JSONObject session = getSession();
+        clearSession();
+        if (session != null) {
+            postJson(getBaseUrl() + "/api/v1/merchant-auth/logout", "{}", null, null, null,
+                    "Bearer " + session.optString("token"));
+        }
+    }
+
+    public JSONObject dashboard(String sessionToken, String storeId) {
+        HttpURLConnection conn = null;
+        lastError = "";
+        try {
+            String query = "?limit=8" + (storeId.isEmpty() || storeId.equals("-") ? "" : "&storeId=" + java.net.URLEncoder.encode(storeId, "UTF-8"));
+            conn = (HttpURLConnection) new URL(getBaseUrl() + "/api/v1/merchant/dashboard" + query).openConnection();
+            conn.setRequestProperty("Accept", "application/json");
+            conn.setRequestProperty("Authorization", "Bearer " + sessionToken);
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(10000);
+            int code = conn.getResponseCode();
+            if (code != 200) {
+                lastError = "HTTP " + code;
+                return null;
+            }
+            StringBuilder body = new StringBuilder();
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) body.append(line);
+            }
+            return new JSONObject(body.toString());
+        } catch (Exception e) {
+            lastError = e.getClass().getSimpleName() + ": " + e.getMessage();
+            return null;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
     public JSONObject registerDevice(String sessionToken, String storeId, String deviceName) {
         try {
             JSONObject body = new JSONObject();
