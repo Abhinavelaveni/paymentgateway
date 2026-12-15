@@ -29,6 +29,7 @@ export class HttpServer {
     this.guards = [];
     this.sseClients = new Map(); // sessionId -> Set of res objects
     this.observerSockets = new Map(); // deviceId -> open observer sockets
+    this.onObserverAlive = null; // (deviceId) => void, set by the app
     this.onObserverOffline = null; // (deviceId) => void, set by the app
   }
 
@@ -217,19 +218,19 @@ export class HttpServer {
    */
   serveObserverSocket(ws, socket) {
     let inFlight = 0;
-    let alive = true;
-    let lastBeat = null; // the phone's last accepted heartbeat, replayed on every pong
+    let missed = 0;
     let deviceId = null;
+    // Ping every 5 s; two unanswered pings drop the socket, which takes the phone offline.
     const ping = setInterval(() => {
-      if (!alive) { ws.terminate(); return; }
-      alive = false;
+      if (missed >= 2) { ws.terminate(); return; }
+      missed++;
       ws.ping();
-    }, 20000);
+    }, 5000);
     ping.unref?.();
     ws.on('pong', () => {
-      alive = true;
-      // An answering socket is a live phone: keep its heartbeat fresh without waiting for the app.
-      if (lastBeat) this.dispatch('POST', OBSERVER_HEARTBEAT, lastBeat.headers, lastBeat.body, socket);
+      missed = 0;
+      // An answering socket is a live phone: keep it online between the app's own heartbeats.
+      if (deviceId) this.onObserverAlive?.(deviceId);
     });
     ws.on('error', () => {});
     ws.on('close', () => {
@@ -263,7 +264,6 @@ export class HttpServer {
       try {
         const out = await this.dispatch('POST', msg.path, headers, msg.body, socket);
         if (msg.path === OBSERVER_HEARTBEAT && out.status === 200) {
-          lastBeat = { headers, body: msg.body };
           if (!deviceId && headers['x-device-id']) {
             deviceId = headers['x-device-id'];
             this.observerSockets.set(deviceId, (this.observerSockets.get(deviceId) || 0) + 1);

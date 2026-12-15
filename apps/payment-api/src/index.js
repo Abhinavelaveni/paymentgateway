@@ -133,6 +133,9 @@ export function createPaymentApp(customDb = null, options = {}) {
 
   const server = new HttpServer();
   // A phone whose socket closed is offline at once; its next heartbeat brings it back.
+  server.onObserverAlive = (deviceId) => {
+    try { db.execute('UPDATE android_devices SET last_heartbeat_at = ? WHERE id = ?', [new Date().toISOString(), deviceId]); } catch {}
+  };
   server.onObserverOffline = (deviceId) => {
     try { db.execute('UPDATE android_devices SET last_heartbeat_at = NULL WHERE id = ?', [deviceId]); } catch {}
   };

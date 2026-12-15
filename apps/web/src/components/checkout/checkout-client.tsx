@@ -697,7 +697,7 @@ export default function CheckoutClient({ paymentId }: { paymentId: string }) {
     <>
       <Logo className="mx-auto block" />
       {header}
-      {!qrOnly && accountBar}
+      {(!qrOnly || payer) && accountBar}
       <div className={qrOnly ? "mx-auto w-full max-w-sm" : "grid gap-4 md:grid-cols-[1fr_280px]"}>
         <div>{body}</div>
         <div className="space-y-4">{orderSummary}</div>
