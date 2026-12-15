@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { parseImageDataUrl } from '../image-upload.js';
 import { isValidEmail, isValidVpa, toRupeesString, validateOutboundWebhookUrl } from '@HPG/common';
 import { HttpServer } from '../server.js';
+import { observerOnlineWindowSeconds } from './checkout.routes.js';
 
 function bearer(req) {
   const match = /^Bearer\s+(.+)$/i.exec(req.headers?.authorization || '');
@@ -298,7 +299,7 @@ export function registerMerchantPortalRoutes(server, ctx) {
       ORDER BY created_at DESC
     `, [user.merchantId, store.id]).map((device) => {
       const lastSeen = device.last_heartbeat_at ? new Date(device.last_heartbeat_at) : null;
-      const online = Boolean(device.is_active && lastSeen && Date.now() - lastSeen.getTime() <= 3 * 60 * 1000);
+      const online = Boolean(device.is_active && lastSeen && Date.now() - lastSeen.getTime() <= observerOnlineWindowSeconds() * 1000);
       return {
         id: device.id,
         name: device.device_name,
