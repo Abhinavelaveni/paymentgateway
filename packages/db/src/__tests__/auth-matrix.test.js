@@ -9,11 +9,11 @@ import { CustomerSessionRepository } from '../repositories/customer-session.repo
 import { PaymentSessionRepository } from '../repositories/payment-session.repository.js';
 import { ObservationRepository } from '../repositories/observation.repository.js';
 import { AuditLogRepository } from '../repositories/audit-log.repository.js';
-import { QueueEngine } from '@youpi/core';
-import { TimingEngine } from '@youpi/core';
-import { AttributionEngine } from '@youpi/core';
-import { WebhookEngine } from '@youpi/core';
-import { generateQrSvg } from '@youpi/core';
+import { QueueEngine } from '@HPG/core';
+import { TimingEngine } from '@HPG/core';
+import { AttributionEngine } from '@HPG/core';
+import { WebhookEngine } from '@HPG/core';
+import { generateQrSvg } from '@HPG/core';
 import {
   buildUpiUri,
   buildUpiIntentUri,
@@ -26,10 +26,10 @@ import {
   isValidEmail,
   isValidMobile,
   isValidPassword
-} from '@youpi/common';
+} from '@HPG/common';
 import { startServer as startPaymentApi } from '../../../../apps/payment-api/src/index.js';
 import { CoinWalletStoreServer } from '../../../../apps/coin-wallet-store/src/server.js';
-import { YoupiPaymentClient } from '@youpi/merchant-sdk';
+import { HPGPaymentClient } from '@HPG/merchant-sdk';
 import { authHeadersFor } from '../../../../scripts/test-support.js';
 
 test('Full 53-Point Customer Identity, Authentication & Payment Invariant Matrix', async () => {
@@ -222,7 +222,7 @@ test('Full 53-Point Customer Identity, Authentication & Payment Invariant Matrix
     assert.equal(autoVerify.customer.name, 'Gaurav Sharma');
 
     // 13. Payment session does NOT need recreation on page refresh
-    const paymentClient = new YoupiPaymentClient({
+    const paymentClient = new HPGPaymentClient({
       apiUrl: apiBase,
       merchantId: merchant.id,
       webhookSecret: merchant.webhookSecret

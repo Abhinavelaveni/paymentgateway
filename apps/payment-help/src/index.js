@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { HelpServer } from './server.js';
-import { getDatabase, runMigrations } from '@youpi/db';
+import { getDatabase, runMigrations } from '@HPG/db';
 
 export function startHelpServer(port = null, options = {}) {
   const finalPort = port || Number(process.env.HELP_PORTAL_PORT || 3000);
@@ -14,7 +14,7 @@ export function startHelpServer(port = null, options = {}) {
   // Bind to loopback unless explicitly overridden. These services hold admin/observer
   // credentials and are reached through a local Cloudflare Tunnel, so exposing every
   // network interface is unnecessary.
-  const bindHost = process.env.YOUPI_BIND_HOST || '127.0.0.1';
+  const bindHost = process.env.HPG_BIND_HOST || '127.0.0.1';
 
   return new Promise(resolve => {
     const instance = rawServer.listen(finalPort, bindHost, () => {

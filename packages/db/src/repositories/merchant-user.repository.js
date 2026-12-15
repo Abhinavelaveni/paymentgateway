@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { hashPassword, verifyPassword, normalizeEmail, isValidEmail, blindIndex } from '@youpi/common';
+import { hashPassword, verifyPassword, normalizeEmail, isValidEmail, blindIndex } from '@HPG/common';
 
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 

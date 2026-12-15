@@ -1,5 +1,5 @@
 {
-  "name": "youpi-pg",
+  "name": "HPG-pg",
   "version": "1.0.0",
   "type": "module",
   "description": "Self-Hosted White-Label UPI Payment Gateway with Payment Observation Engine",

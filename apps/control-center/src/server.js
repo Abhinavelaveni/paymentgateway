@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ProcessManager } from './process-manager.js';
-import { getAdminToken, safeEqual } from '@youpi/common';
+import { getAdminToken, safeEqual } from '@HPG/common';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

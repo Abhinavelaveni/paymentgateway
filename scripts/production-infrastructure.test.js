@@ -9,8 +9,8 @@ import {
   validatePairingPayload,
   PaymentStatus,
   PaymentMethod
-} from '@youpi/common';
-import { Database, runMigrations, MerchantRepository, DeviceRepository } from '@youpi/db';
+} from '@HPG/common';
+import { Database, runMigrations, MerchantRepository, DeviceRepository } from '@HPG/db';
 
 describe('HPG — Production Infrastructure Finalization (Part L Acceptance Tests)', () => {
   // ============================================================
@@ -175,7 +175,7 @@ describe('HPG — Production Infrastructure Finalization (Part L Acceptance Test
       });
 
       assert.equal(payload.version, 'v1');
-      assert.equal(payload.type, 'YOUPI_SMS_GATEWAY_PAIR');
+      assert.equal(payload.type, 'HPG_SMS_GATEWAY_PAIR');
       assert.equal(payload.serverUrl, 'https://pay-api.example.com');
       assert.equal(payload.sessionId, 'sess_12345');
       assert.equal(payload.token, 'enroll_secret_abc');

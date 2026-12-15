@@ -1,8 +1,8 @@
 /**
  * HPG — Universal One-Script Integration SDK
  *
- * Official Distributable Browser Script (youpi.js / youpi-checkout.js)
- * Provides zero-JavaScript button configuration [data-youpi-pay] and programmatic HPG.pay({...})
+ * Official Distributable Browser Script (HPG.js / HPG-checkout.js)
+ * Provides zero-JavaScript button configuration [data-HPG-pay] and programmatic HPG.pay({...})
  * Launches the responsive iframe checkout modal with background blur.
  * Emits normalized browser payment events and manages checkout modal lifecycle.
  *
@@ -15,10 +15,10 @@
   'use strict';
 
   // Prevent multiple initializations
-  if (globalScope.__YOUPI_SDK_INITIALIZED__) {
+  if (globalScope.__HPG_SDK_INITIALIZED__) {
     return;
   }
-  globalScope.__YOUPI_SDK_INITIALIZED__ = true;
+  globalScope.__HPG_SDK_INITIALIZED__ = true;
 
   const isBrowser = typeof window !== 'undefined' && typeof document !== 'undefined';
 
@@ -29,7 +29,7 @@
     if (!isBrowser) return {};
 
     const script = document.currentScript ||
-      document.querySelector('script[src*="hpg.js"], script[src*="youpi.js"], script[src*="youpi-checkout.js"]');
+      document.querySelector('script[src*="hpg.js"], script[src*="HPG.js"], script[src*="HPG-checkout.js"]');
 
     if (!script) return {};
 
@@ -41,7 +41,7 @@
     const origin = scriptUrl ? scriptUrl.origin : (window.location.protocol + '//' + window.location.hostname + ':7000');
 
     return {
-      key: script.getAttribute('data-hpg-key') || script.getAttribute('data-youpi-key') || script.getAttribute('data-key') || script.getAttribute('data-merchant-id') || '',
+      key: script.getAttribute('data-hpg-key') || script.getAttribute('data-HPG-key') || script.getAttribute('data-key') || script.getAttribute('data-merchant-id') || '',
       apiUrl: script.getAttribute('data-api-url') || origin,
       portalUrl: script.getAttribute('data-portal-url') || script.getAttribute('data-checkout-url') || origin,
       currency: script.getAttribute('data-currency') || 'INR',
@@ -58,9 +58,9 @@
   const scriptConfig = getScriptConfig();
 
   /**
-   * YoupiCheckout class
+   * HPGCheckout class
    */
-  class YoupiCheckout {
+  class HPGCheckout {
     /**
      * @param {{
      *   key?: string,
@@ -151,7 +151,7 @@
      * Primary static programmatic entry point: HPG.pay(options)
      */
     static async pay(options = {}) {
-      const instance = new YoupiCheckout(options);
+      const instance = new HPGCheckout(options);
 
       // If checkoutUrl is already provided, open modal directly
       if (instance.options.checkoutUrl) {
@@ -205,8 +205,8 @@
             reason: errMsg,
             error: errMsg
           };
-          YoupiCheckout._emitEvent('youpi:payment:failed', failResult);
-          YoupiCheckout._emitEvent('youpi:payment:result', failResult);
+          HPGCheckout._emitEvent('HPG:payment:failed', failResult);
+          HPGCheckout._emitEvent('HPG:payment:result', failResult);
           if (typeof instance.options.onFailed === 'function') instance.options.onFailed(failResult);
           if (typeof instance.options.onPaymentFailed === 'function') instance.options.onPaymentFailed(failResult);
           throw new Error(errMsg);
@@ -223,10 +223,10 @@
     }
 
     /**
-     * Backward-compatible static entry point: YoupiCheckout.open(options)
+     * Backward-compatible static entry point: HPGCheckout.open(options)
      */
     static open(options) {
-      const instance = new YoupiCheckout(options);
+      const instance = new HPGCheckout(options);
       instance.open();
       return instance;
     }
@@ -236,13 +236,13 @@
      */
     open() {
       if (!isBrowser) {
-        console.warn('YoupiCheckout.open() can only be invoked in a browser DOM environment.');
+        console.warn('HPGCheckout.open() can only be invoked in a browser DOM environment.');
         return;
       }
       if (this.isOpen) return;
       this.isOpen = true;
 
-      YoupiCheckout._ensureStyles();
+      HPGCheckout._ensureStyles();
 
       let targetUrl = '';
       if (this.options.checkoutUrl) {
@@ -314,13 +314,13 @@
 
     _injectModal(targetUrl) {
       const backdrop = document.createElement('div');
-      backdrop.className = 'youpi-checkout-backdrop';
+      backdrop.className = 'HPG-checkout-backdrop';
 
       const container = document.createElement('div');
-      container.className = 'youpi-checkout-container';
+      container.className = 'HPG-checkout-container';
 
       const closeBtn = document.createElement('button');
-      closeBtn.className = 'youpi-checkout-close-btn';
+      closeBtn.className = 'HPG-checkout-close-btn';
       closeBtn.innerHTML = '✕';
       closeBtn.title = 'Close Checkout';
       closeBtn.type = 'button';
@@ -328,7 +328,7 @@
         try {
           if (iframe && iframe.contentWindow) {
             if (this._iframeOrigin) {
-              iframe.contentWindow.postMessage({ event: 'youpi.request_cancel' }, this._iframeOrigin);
+              iframe.contentWindow.postMessage({ event: 'HPG.request_cancel' }, this._iframeOrigin);
             }
             return;
           }
@@ -338,7 +338,7 @@
       };
 
       const iframe = document.createElement('iframe');
-      iframe.className = 'youpi-checkout-iframe';
+      iframe.className = 'HPG-checkout-iframe';
       iframe.src = targetUrl;
       // Only messages from this exact iframe/origin are trusted (see _handleMessage).
       this._iframe = iframe;
@@ -395,7 +395,7 @@
       const event = e.data.event;
       const rawData = e.data.data || e.data;
 
-      if (event === 'youpi.payment_success') {
+      if (event === 'HPG.payment_success') {
         const payload = e.data.data || {};
         const result = {
           status: 'SUCCESS',
@@ -408,8 +408,8 @@
           raw: payload
         };
 
-        YoupiCheckout._emitEvent('youpi:payment:success', result);
-        YoupiCheckout._emitEvent('youpi:payment:result', result);
+        HPGCheckout._emitEvent('HPG:payment:success', result);
+        HPGCheckout._emitEvent('HPG:payment:result', result);
 
         if (typeof this.options.handler === 'function') {
           this.options.handler(result);
@@ -426,11 +426,11 @@
             }
           });
         }, 1500);
-      } else if (event === 'youpi.payment_observed' || event === 'youpi.payment_reconciled' || event === 'youpi.payment_manual_review') {
+      } else if (event === 'HPG.payment_observed' || event === 'HPG.payment_reconciled' || event === 'HPG.payment_manual_review') {
         const payload = e.data.data || {};
-        const status = event === 'youpi.payment_reconciled'
+        const status = event === 'HPG.payment_reconciled'
           ? 'RECONCILED'
-          : (event === 'youpi.payment_manual_review' ? 'MANUAL_REVIEW' : 'OBSERVED_SUCCESS');
+          : (event === 'HPG.payment_manual_review' ? 'MANUAL_REVIEW' : 'OBSERVED_SUCCESS');
         const result = {
           status,
           order_id: payload.orderId || this.options.orderId || this.options.order_id,
@@ -443,13 +443,13 @@
           raw: payload
         };
         const domEvent = status === 'RECONCILED'
-          ? 'youpi:payment:success'
-          : (status === 'MANUAL_REVIEW' ? 'youpi:payment:suspicious' : 'youpi:payment:observed');
-        YoupiCheckout._emitEvent(domEvent, result);
-        YoupiCheckout._emitEvent('youpi:payment:result', result);
+          ? 'HPG:payment:success'
+          : (status === 'MANUAL_REVIEW' ? 'HPG:payment:suspicious' : 'HPG:payment:observed');
+        HPGCheckout._emitEvent(domEvent, result);
+        HPGCheckout._emitEvent('HPG:payment:result', result);
         if (typeof this.options.handler === 'function') this.options.handler(result);
         if (status === 'RECONCILED' && typeof this.options.onSuccess === 'function') this.options.onSuccess(result);
-      } else if (event === 'youpi.payment_failed') {
+      } else if (event === 'HPG.payment_failed') {
         const payload = e.data.data || e.data || {};
         const result = {
           status: 'FAILED',
@@ -463,8 +463,8 @@
           raw: payload
         };
 
-        YoupiCheckout._emitEvent('youpi:payment:failed', result);
-        YoupiCheckout._emitEvent('youpi:payment:result', result);
+        HPGCheckout._emitEvent('HPG:payment:failed', result);
+        HPGCheckout._emitEvent('HPG:payment:result', result);
 
         if (typeof this.options.onFailed === 'function') {
           try { this.options.onFailed(result); } catch (err) { }
@@ -481,7 +481,7 @@
             window.location.href = payload.redirectUrl;
           }
         });
-      } else if (event === 'youpi.payment_blocked' || event === 'youpi.payment_blocked_exit') {
+      } else if (event === 'HPG.payment_blocked' || event === 'HPG.payment_blocked_exit') {
         const payload = e.data.data || e.data || {};
         const result = {
           status: 'SUSPICIOUS',
@@ -495,8 +495,8 @@
           raw: payload
         };
 
-        YoupiCheckout._emitEvent('youpi:payment:suspicious', result);
-        YoupiCheckout._emitEvent('youpi:payment:result', result);
+        HPGCheckout._emitEvent('HPG:payment:suspicious', result);
+        HPGCheckout._emitEvent('HPG:payment:result', result);
 
         if (typeof this.options.onSuspicious === 'function') {
           try { this.options.onSuspicious(result); } catch (err) { }
@@ -508,7 +508,7 @@
             window.location.href = `${this.options.suspiciousUrl}${delim}order_id=${encodeURIComponent(result.order_id)}&reason=SUSPICIOUS`;
           }
         });
-      } else if (event === 'youpi.payment_expired') {
+      } else if (event === 'HPG.payment_expired') {
         const payload = e.data.data || e.data || {};
         const result = {
           status: 'EXPIRED',
@@ -516,8 +516,8 @@
           timestamp: new Date().toISOString()
         };
 
-        YoupiCheckout._emitEvent('youpi:payment:expired', result);
-        YoupiCheckout._emitEvent('youpi:payment:result', result);
+        HPGCheckout._emitEvent('HPG:payment:expired', result);
+        HPGCheckout._emitEvent('HPG:payment:result', result);
 
         if (typeof this.options.onExpired === 'function') {
           try { this.options.onExpired(result); } catch (err) { }
@@ -529,7 +529,7 @@
             window.location.href = `${this.options.expiredUrl}${delim}order_id=${encodeURIComponent(result.order_id)}`;
           }
         });
-      } else if (event === 'youpi.modal_close' || event === 'youpi.close' || event === 'youpi.cancel' || event === 'youpi.payment_cancelled') {
+      } else if (event === 'HPG.modal_close' || event === 'HPG.close' || event === 'HPG.cancel' || event === 'HPG.payment_cancelled') {
         this._dispatchCancelled();
         const redirectUrl = e.data.redirectUrl;
         this.close(() => {
@@ -549,8 +549,8 @@
         order_id: this.options.orderId || this.options.order_id || '',
         timestamp: new Date().toISOString()
       };
-      YoupiCheckout._emitEvent('youpi:payment:cancelled', result);
-      YoupiCheckout._emitEvent('youpi:payment:result', result);
+      HPGCheckout._emitEvent('HPG:payment:cancelled', result);
+      HPGCheckout._emitEvent('HPG:payment:result', result);
 
       if (typeof this.options.onCancelled === 'function') {
         try { this.options.onCancelled(result); } catch (e) { }
@@ -560,8 +560,8 @@
     static _emitEvent(name, detail) {
       if (!isBrowser) return;
       try {
-        // Same event under both names: hpg:* and the older youpi:*.
-        for (const type of new Set([name.replace(/^youpi:/, 'hpg:'), name])) {
+        // Same event under both names: hpg:* and the older HPG:*.
+        for (const type of new Set([name.replace(/^HPG:/, 'hpg:'), name])) {
           const ev = new CustomEvent(type, { detail, bubbles: true, cancelable: true });
           window.dispatchEvent(ev);
           document.dispatchEvent(ev);
@@ -614,7 +614,7 @@
       const expiredUrl = btn.getAttribute('data-expired-url') || scriptConfig.expiredUrl || '';
       const cancelledUrl = btn.getAttribute('data-cancelled-url') || scriptConfig.cancelledUrl || '';
 
-      YoupiCheckout.pay({
+      HPGCheckout.pay({
         order_id: orderId,
         orderId: orderId,
         amount: amount,
@@ -637,14 +637,14 @@
 
     static _ensureStyles() {
       if (!isBrowser) return;
-      let styleEl = document.getElementById('youpi-checkout-styles');
+      let styleEl = document.getElementById('HPG-checkout-styles');
       if (!styleEl) {
         styleEl = document.createElement('style');
-        styleEl.id = 'youpi-checkout-styles';
+        styleEl.id = 'HPG-checkout-styles';
         document.head.appendChild(styleEl);
       }
       styleEl.textContent = `
-        .youpi-checkout-backdrop {
+        .HPG-checkout-backdrop {
           position: fixed;
           top: 0;
           left: 0;
@@ -668,10 +668,10 @@
           -webkit-user-select: none;
           -webkit-tap-highlight-color: transparent;
         }
-        .youpi-checkout-backdrop.active {
+        .HPG-checkout-backdrop.active {
           opacity: 1;
         }
-        .youpi-checkout-container {
+        .HPG-checkout-container {
           position: relative;
           width: 440px;
           max-width: 95vw;
@@ -689,13 +689,13 @@
           user-select: auto !important;
           -webkit-user-select: auto !important;
         }
-        .youpi-checkout-container.active {
+        .HPG-checkout-container.active {
           transform: translateY(0) scale(1);
         }
-        .youpi-checkout-container.closing {
+        .HPG-checkout-container.closing {
           transform: translateY(20px) scale(0.96);
         }
-        .youpi-checkout-iframe {
+        .HPG-checkout-iframe {
           width: 100%;
           height: 100%;
           border: none;
@@ -703,7 +703,7 @@
           background: #ffffff;
           touch-action: auto !important;
         }
-        .youpi-checkout-close-btn {
+        .HPG-checkout-close-btn {
           position: absolute;
           top: 14px;
           right: 14px;
@@ -721,13 +721,13 @@
           justify-content: center;
           transition: background 0.15s;
         }
-        .youpi-checkout-close-btn:hover {
+        .HPG-checkout-close-btn:hover {
           background: rgba(255, 255, 255, 0.4);
         }
 
         /* DESKTOP / PC MODAL STYLES (Razorpay 2-Column Exact Layout) */
         @media (min-width: 768px) {
-          .youpi-checkout-container {
+          .HPG-checkout-container {
             width: 900px;
             max-width: 95vw;
             height: 600px;
@@ -735,14 +735,14 @@
             border-radius: 16px;
             box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
           }
-          .youpi-checkout-close-btn {
+          .HPG-checkout-close-btn {
             display: none; /* Native in-modal close button inside the checkout header bar */
           }
         }
 
         /* MOBILE BOTTOM DRAWER / BOTTOM SHEET STYLES */
         @media (max-width: 767px) {
-          .youpi-checkout-backdrop {
+          .HPG-checkout-backdrop {
             position: fixed !important;
             inset: 0 !important;
             top: 0 !important;
@@ -757,7 +757,7 @@
             padding: 0 !important;
             margin: 0 !important;
           }
-          .youpi-checkout-container {
+          .HPG-checkout-container {
             width: 100vw !important;
             max-width: 100vw !important;
             height: 90vh !important;
@@ -774,10 +774,10 @@
             touch-action: auto !important;
             overflow: hidden !important;
           }
-          .youpi-checkout-container.active {
+          .HPG-checkout-container.active {
             transform: translateY(0) !important;
           }
-          .youpi-checkout-container.closing {
+          .HPG-checkout-container.closing {
             transform: translateY(100%) !important;
           }
         }
@@ -788,21 +788,21 @@
   // Auto-bind click listener for all [data-hpg-pay] buttons on page
   if (isBrowser) {
     document.addEventListener('click', function (e) {
-      const btn = e.target && e.target.closest && e.target.closest('[data-hpg-pay], [data-youpi-pay]');
+      const btn = e.target && e.target.closest && e.target.closest('[data-hpg-pay], [data-HPG-pay]');
       if (btn) {
         e.preventDefault();
-        YoupiCheckout.handleButtonClick(btn);
+        HPGCheckout.handleButtonClick(btn);
       }
     });
   }
 
   // Export globals
-  globalScope.YoupiCheckout = YoupiCheckout;
-  globalScope.HPG = YoupiCheckout;
-  globalScope.Youpi = YoupiCheckout; // older integrations
+  globalScope.HPGCheckout = HPGCheckout;
+  globalScope.HPG = HPGCheckout;
+  globalScope.HPG = HPGCheckout; // older integrations
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = YoupiCheckout;
-    module.exports.YoupiCheckout = YoupiCheckout;
-    module.exports.Youpi = YoupiCheckout;
+    module.exports = HPGCheckout;
+    module.exports.HPGCheckout = HPGCheckout;
+    module.exports.HPG = HPGCheckout;
   }
 })(typeof window !== 'undefined' ? window : globalThis);

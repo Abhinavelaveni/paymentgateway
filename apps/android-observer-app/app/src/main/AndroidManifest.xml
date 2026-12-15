@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.youpi.observer"
+    package="com.HPG.observer"
     android:versionCode="9"
     android:versionName="1.4.0">
 
@@ -31,7 +31,7 @@
         android:networkSecurityConfig="@xml/network_security_config">
 
         <activity
-            android:name="com.youpi.observer.MainActivity"
+            android:name="com.HPG.observer.MainActivity"
             android:exported="true"
             android:windowSoftInputMode="adjustResize"
             android:screenOrientation="portrait">
@@ -42,13 +42,13 @@
         </activity>
 
         <activity
-            android:name="com.youpi.observer.ManageActivity"
+            android:name="com.HPG.observer.ManageActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
 
         <!-- Ongoing Sticky Background Daemon Service -->
         <service
-            android:name="com.youpi.observer.ForegroundService"
+            android:name="com.HPG.observer.ForegroundService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <!-- dataSync services are stopped after a few hours on newer Android. -->
@@ -59,7 +59,7 @@
 
         <!-- Notification Listener Service for UPI Apps -->
         <service
-            android:name="com.youpi.observer.PaymentNotificationListenerService"
+            android:name="com.HPG.observer.PaymentNotificationListenerService"
             android:label="HPG"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
             android:exported="true">
@@ -70,7 +70,7 @@
 
         <!-- Auto-launch on Phone Reboot -->
         <receiver
-            android:name="com.youpi.observer.BootReceiver"
+            android:name="com.HPG.observer.BootReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

@@ -1,12 +1,12 @@
 # Render Blueprint for HPG. One native Node web service: the Next.js app is the public entry
-# point (/checkout/:id, /admin, /youpi.js and the /api proxy) and the payment core runs
+# point (/checkout/:id, /admin, /HPG.js and the /api proxy) and the payment core runs
 # privately on the same instance. See docs/DEPLOYMENT.md ("Deploy on Render").
 services:
   - type: web
-    name: youpi-pg
+    name: HPG-pg
     runtime: node
     # --include=dev: NODE_ENV=production would otherwise skip TypeScript and the Next build tooling.
-    buildCommand: npm ci --include=dev && npm run build && npm run build -w @youpi/web
+    buildCommand: npm ci --include=dev && npm run build && npm run build -w @HPG/web
     startCommand: node scripts/start-render.js
     # FREE TIER (testing/demo only): the filesystem is ephemeral and the service sleeps after ~15 min
     # idle, so the SQLite database (merchant key, UPI accounts, paired Android device, payments) is
@@ -16,13 +16,13 @@ services:
     healthCheckPath: /health
     autoDeploy: false
     # disk:
-    #   name: youpi-data
+    #   name: HPG-data
     #   mountPath: /opt/render/project/src/data   # database and generated keys
     #   sizeGB: 1
     envVars:
       - key: NODE_ENV
         value: production
-      - key: YOUPI_BIND_HOST
+      - key: HPG_BIND_HOST
         value: 0.0.0.0
       - key: NODE_VERSION
         value: "24"
@@ -37,9 +37,9 @@ services:
       - key: ADMIN_API_TOKEN
         generateValue: true
       # Payment behaviour
-      - key: YOUPI_UNIQUE_PAISE
+      - key: HPG_UNIQUE_PAISE
         value: "true"
-      - key: YOUPI_ALLOW_DEV_TOOLS
+      - key: HPG_ALLOW_DEV_TOOLS
         value: "false"
       # Origins allowed to embed the checkout iframe (your storefronts), space separated.
       - key: CHECKOUT_FRAME_ANCESTORS

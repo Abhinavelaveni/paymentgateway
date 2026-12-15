@@ -61,8 +61,8 @@ describe('Checkout portal (public entry in front of the Next.js app)', () => {
     assert.equal(res.text, 'NEXT-CHECKOUT-PAGE');
   });
 
-  test('GET /youpi.js serves the SDK with no-store caching', async () => {
-    const res = await get('/youpi.js');
+  test('GET /HPG.js serves the SDK with no-store caching', async () => {
+    const res = await get('/HPG.js');
     assert.equal((await get('/hpg.js')).status, 200);
     assert.equal(res.status, 200);
     assert.match(res.headers['content-type'], /javascript/);
@@ -92,9 +92,9 @@ describe('framing policy', () => {
   });
 
   test('production defaults to self; development stays framable; explicit list wins', () => {
-    assert.match(checkoutFrameHeaders({ YOUPI_MODE: 'production' })['Content-Security-Policy'], /frame-ancestors 'self';/);
+    assert.match(checkoutFrameHeaders({ HPG_MODE: 'production' })['Content-Security-Policy'], /frame-ancestors 'self';/);
     assert.match(checkoutFrameHeaders({ NODE_ENV: 'development' })['Content-Security-Policy'], /frame-ancestors \*;/);
-    assert.match(checkoutFrameHeaders({ YOUPI_MODE: 'production', CHECKOUT_FRAME_ANCESTORS: 'https://shop.example.com' })['Content-Security-Policy'], /frame-ancestors 'self' https:\/\/shop\.example\.com;/);
+    assert.match(checkoutFrameHeaders({ HPG_MODE: 'production', CHECKOUT_FRAME_ANCESTORS: 'https://shop.example.com' })['Content-Security-Policy'], /frame-ancestors 'self' https:\/\/shop\.example\.com;/);
     assert.equal(isProductionLike({ NODE_ENV: 'production' }), true);
   });
 });

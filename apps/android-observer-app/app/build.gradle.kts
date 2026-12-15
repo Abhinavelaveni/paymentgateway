@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.youpi.observer"
+    namespace = "com.HPG.observer"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.youpi.observer"
+        applicationId = "com.HPG.observer"
         minSdk = 26
         targetSdk = 34
         versionCode = 1

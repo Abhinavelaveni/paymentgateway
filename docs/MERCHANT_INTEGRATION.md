@@ -43,18 +43,18 @@ current dashboard sessions and registered Observer devices.
 
 ---
 
-## 2. Using `@youpi/merchant-sdk`
+## 2. Using `@HPG/merchant-sdk`
 
 ### Installation
 ```bash
-npm install @youpi/merchant-sdk
+npm install @HPG/merchant-sdk
 ```
 
 ### Initialize Client
 ```javascript
-import { YoupiPaymentClient } from '@youpi/merchant-sdk';
+import { HPGPaymentClient } from '@HPG/merchant-sdk';
 
-const client = new YoupiPaymentClient({
+const client = new HPGPaymentClient({
   apiUrl: 'https://pay.yourbusiness.com',
   merchantId: 'your-merchant-uuid',
   webhookSecret: 'your-webhook-secret-key'

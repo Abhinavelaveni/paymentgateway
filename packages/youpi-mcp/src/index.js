@@ -7,7 +7,7 @@ import {
   checkPortHealth
 } from './tools.js';
 
-export class YoupiMcpServer {
+export class HPGMcpServer {
   constructor(inputStream = process.stdin, outputStream = process.stdout) {
     this.inputStream = inputStream;
     this.outputStream = outputStream;
@@ -24,7 +24,7 @@ export class YoupiMcpServer {
           protocolVersion: '2024-11-05',
           capabilities: { tools: {} },
           serverInfo: {
-            name: 'youpi-mcp-server',
+            name: 'HPG-mcp-server',
             version: '1.0.0'
           }
         }
@@ -55,9 +55,9 @@ export class YoupiMcpServer {
 
       try {
         let toolResult;
-        if (name === 'youpi_verify_webhook') {
+        if (name === 'HPG_verify_webhook') {
           toolResult = verifyWebhookSignature(args);
-        } else if (name === 'youpi_simulate_bank_notification') {
+        } else if (name === 'HPG_simulate_bank_notification') {
           const smsText = generateBankSmsText(args);
           toolResult = {
             bank: args.bank,
@@ -70,7 +70,7 @@ export class YoupiMcpServer {
               timestamp: Date.now()
             }
           };
-        } else if (name === 'youpi_check_gateway_health') {
+        } else if (name === 'HPG_check_gateway_health') {
           const ports = [6100, 7000, 6001, 6002, 6003, 5000];
           const checks = await Promise.all(ports.map((p) => checkPortHealth(p, args.host)));
           toolResult = {
@@ -143,6 +143,6 @@ export class YoupiMcpServer {
 }
 
 if (process.argv[1] && process.argv[1].endsWith('index.js')) {
-  const server = new YoupiMcpServer();
+  const server = new HPGMcpServer();
   server.start();
 }

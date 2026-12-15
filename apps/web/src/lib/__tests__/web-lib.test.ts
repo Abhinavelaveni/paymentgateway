@@ -90,12 +90,12 @@ test("sanitizeRedirectUrl only accepts http(s), whatever the casing or padding",
   assert.equal(sanitizeRedirectUrl("  https://shop.example.com/ok "), "https://shop.example.com/ok");
 });
 
-test("merchant origin comes from the referrer, then youpiParentOrigin, and never from a non-http(s) value", () => {
+test("merchant origin comes from the referrer, then HPGParentOrigin, and never from a non-http(s) value", () => {
   stubBrowser("https://shop.example.com/cart?x=1");
   assert.equal(resolveMerchantOrigin(), "https://shop.example.com");
-  stubBrowser("", "?youpiParentOrigin=https%3A%2F%2Fstore.test");
+  stubBrowser("", "?HPGParentOrigin=https%3A%2F%2Fstore.test");
   assert.equal(resolveMerchantOrigin(), "https://store.test");
-  stubBrowser("", "?youpiParentOrigin=javascript%3Aalert(1)");
+  stubBrowser("", "?HPGParentOrigin=javascript%3Aalert(1)");
   assert.equal(resolveMerchantOrigin(), null);
   stubBrowser("");
   assert.equal(resolveMerchantOrigin(), null);

@@ -6,9 +6,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import '../../../../scripts/test-support.js';
-import { Database, runMigrations, MerchantRepository, PaymentSessionRepository, ObservationRepository, ReceivingAccountRepository } from '@youpi/db';
+import { Database, runMigrations, MerchantRepository, PaymentSessionRepository, ObservationRepository, ReceivingAccountRepository } from '@HPG/db';
 import { WebhookEngine } from '../webhook-engine.js';
-import { verifyHmac } from '@youpi/common';
+import { verifyHmac } from '@HPG/common';
 
 describe('Webhook Engine Integration Tests', () => {
   let db;
@@ -291,7 +291,7 @@ describe('Webhook Engine Integration Tests', () => {
   });
 
   test('survives SIGKILL mid-first-delivery and delivers webhook on restart (Issue #86)', async () => {
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'youpi-wh-crash-'));
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'HPG-wh-crash-'));
     const dbPath = path.join(tmpDir, 'crash-test.db');
 
     let acceptRequests = false;
@@ -326,8 +326,8 @@ describe('Webhook Engine Integration Tests', () => {
       // which will hang waiting for hangServer while we SIGKILL the child process.
       const childScript = `
         import './scripts/test-support.js';
-        import { Database, runMigrations, MerchantRepository, PaymentSessionRepository } from '@youpi/db';
-        import { WebhookEngine } from '@youpi/core';
+        import { Database, runMigrations, MerchantRepository, PaymentSessionRepository } from '@HPG/db';
+        import { WebhookEngine } from '@HPG/core';
 
         const db = new Database({ dbPath: process.env.CRASH_DB_PATH });
         runMigrations(db);

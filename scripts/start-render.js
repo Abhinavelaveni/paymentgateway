@@ -8,7 +8,7 @@ import { runMigrations } from '../packages/db/src/migrate.js';
  * Render (single public port) launcher.
  *
  * Render exposes ONE port per web service ($PORT). The Next.js app (apps/web) is that public
- * entry point: it serves /checkout/:id, /admin and /youpi.js and proxies /api/* to the payment
+ * entry point: it serves /checkout/:id, /admin and /HPG.js and proxies /api/* to the payment
  * core, which listens privately on 127.0.0.1:6100 on the same instance.
  *
  *   internet -> Next.js ($PORT) --/api--> payment-api (127.0.0.1:6100) --> SQLite (/app/data)
@@ -25,9 +25,9 @@ const publicUrl = (process.env.PUBLIC_APP_URL || process.env.RENDER_EXTERNAL_URL
 
 process.env.NODE_ENV = process.env.NODE_ENV || 'production';
 // One self-hosted deployment on a platform URL, not the Cloudflare multi-hostname layout.
-process.env.YOUPI_MODE = process.env.YOUPI_MODE || 'localhost';
-process.env.YOUPI_ALLOW_LOCALHOST_MODE = process.env.YOUPI_ALLOW_LOCALHOST_MODE || 'true';
-process.env.SQLITE_DB_PATH = process.env.SQLITE_DB_PATH || path.join(rootDir, 'data', 'youpi_pg.sqlite');
+process.env.HPG_MODE = process.env.HPG_MODE || 'localhost';
+process.env.HPG_ALLOW_LOCALHOST_MODE = process.env.HPG_ALLOW_LOCALHOST_MODE || 'true';
+process.env.SQLITE_DB_PATH = process.env.SQLITE_DB_PATH || path.join(rootDir, 'data', 'HPG_pg.sqlite');
 fs.mkdirSync(path.dirname(process.env.SQLITE_DB_PATH), { recursive: true });
 
 console.log('[render] Running database migrations...');
@@ -60,7 +60,7 @@ run('payment-api', fork(path.join(rootDir, 'apps/payment-api/src/index.js'), [],
     ...process.env,
     PORT: apiPort,
     PAYMENT_API_PORT: apiPort,
-    YOUPI_BIND_HOST: '127.0.0.1',
+    HPG_BIND_HOST: '127.0.0.1',
     ...(publicUrl ? { CHECKOUT_PUBLIC_URL: publicUrl, PUBLIC_APP_URL: publicUrl } : {})
   },
   stdio: 'inherit'
@@ -79,4 +79,4 @@ run('web', spawn(process.execPath, [nextBin, 'start', '-p', publicPort, '-H', '0
   stdio: 'inherit'
 }));
 
-console.log(`[render] YOUPI PG up: public port ${publicPort}${publicUrl ? ` (${publicUrl})` : ''}, payment-api on 127.0.0.1:${apiPort}`);
+console.log(`[render] HPG PG up: public port ${publicPort}${publicUrl ? ` (${publicUrl})` : ''}, payment-api on 127.0.0.1:${apiPort}`);

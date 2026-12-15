@@ -1,9 +1,9 @@
-import { isValidTransition, isTerminalStatus, VALID_TRANSITIONS, IMMUTABLE_STATES } from '@youpi/common';
+import { isValidTransition, isTerminalStatus, VALID_TRANSITIONS, IMMUTABLE_STATES } from '@HPG/common';
 
 /**
- * The transition graph and helpers live in `@youpi/common` so the database layer can enforce
- * them too (`@youpi/db` cannot import `@youpi/core`). They are re-exported here to keep
- * `@youpi/core` the canonical import site for engine consumers.
+ * The transition graph and helpers live in `@HPG/common` so the database layer can enforce
+ * them too (`@HPG/db` cannot import `@HPG/core`). They are re-exported here to keep
+ * `@HPG/core` the canonical import site for engine consumers.
  */
 export { VALID_TRANSITIONS, isValidTransition, isTerminalStatus, IMMUTABLE_STATES };
 

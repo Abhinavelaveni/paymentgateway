@@ -2,11 +2,11 @@ import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import crypto from 'node:crypto';
-import { Database, MerchantRepository, MerchantUserRepository } from '@youpi/db';
+import { Database, MerchantRepository, MerchantUserRepository } from '@HPG/db';
 import { startServer as startPaymentApi } from '../../../apps/payment-api/src/index.js';
 import { AndroidObserverDriver } from '../driver.js';
 import { createAdminSession } from '../../payment-api/src/auth-guard.js';
-import { PaymentStatus, resolveSecret } from '@youpi/common';
+import { PaymentStatus, resolveSecret } from '@HPG/common';
 
 describe('Android Payment Observer Integration Tests', () => {
   let apiInstance;
@@ -375,7 +375,7 @@ describe('Android Payment Observer Integration Tests', () => {
   });
 
   test('Android app is Paytm-only: listener gate and SMS switch are enforced in the Java source', () => {
-    const dir = new URL('../app/src/main/java/com/youpi/observer/', import.meta.url);
+    const dir = new URL('../app/src/main/java/com/HPG/observer/', import.meta.url);
     const read = f => readFileSync(new URL(f, dir), 'utf8');
     const policy = read('ObserverPolicy.java');
     const pattern = (name) => new RegExp(JSON.parse(policy.match(new RegExp(name + ' = Pattern\\.compile\\(("[^"]*")'))[1]), 'i');
@@ -395,7 +395,7 @@ describe('Android Payment Observer Integration Tests', () => {
 
   test('local LAN API default is permitted by Android network security config', () => {
     const apiClient = readFileSync(
-      new URL('../app/src/main/java/com/youpi/observer/ApiClient.java', import.meta.url),
+      new URL('../app/src/main/java/com/HPG/observer/ApiClient.java', import.meta.url),
       'utf8'
     );
     const networkConfig = readFileSync(

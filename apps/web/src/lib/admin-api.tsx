@@ -9,8 +9,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
  * /api/admin/tickets. The token never goes in a URL (SSE uses fetch streaming for that reason).
  */
 
-const TOKEN_KEY = "youpi_admin_token";
-const MERCHANT_KEY = "youpi_admin_merchant_id";
+const TOKEN_KEY = "HPG_admin_token";
+const MERCHANT_KEY = "HPG_admin_merchant_id";
 
 function readToken(): string {
   try {

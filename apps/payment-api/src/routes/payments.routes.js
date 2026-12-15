@@ -1,6 +1,6 @@
 import { HttpServer } from '../server.js';
-import { toPaise, toRupeesString, resolveRuntimeUrls, PaymentStatus, safeEqual, verifyHmac, isUniquePaiseEnabled, orderAmountPaise } from '@youpi/common';
-import { isTerminalStatus, toPublicOutcome, settlementStateFor, verifyRegisteredDeviceCredentials } from '@youpi/core';
+import { toPaise, toRupeesString, resolveRuntimeUrls, PaymentStatus, safeEqual, verifyHmac, isUniquePaiseEnabled, orderAmountPaise } from '@HPG/common';
+import { isTerminalStatus, toPublicOutcome, settlementStateFor, verifyRegisteredDeviceCredentials } from '@HPG/core';
 import { isAdminRequest, isPaymentOwner } from '../auth-guard.js';
 import { checkUpiServerHealth, observerHealthEnforced, upiObserversAcceptingPayments } from './checkout.routes.js';
 
@@ -8,12 +8,12 @@ import { checkUpiServerHealth, observerHealthEnforced, upiObserversAcceptingPaym
  * Registers merchant-facing payment routes.
  * @param {HttpServer} server
  * @param {{
- *   merchantRepo: import('@youpi/db').MerchantRepository,
- *   accountRepo: import('@youpi/db').ReceivingAccountRepository,
- *   sessionRepo: import('@youpi/db').PaymentSessionRepository,
- *   queueEngine: import('@youpi/core').QueueEngine,
- *   timingEngine: import('@youpi/core').TimingEngine,
- *   auditRepo: import('@youpi/db').AuditLogRepository,
+ *   merchantRepo: import('@HPG/db').MerchantRepository,
+ *   accountRepo: import('@HPG/db').ReceivingAccountRepository,
+ *   sessionRepo: import('@HPG/db').PaymentSessionRepository,
+ *   queueEngine: import('@HPG/core').QueueEngine,
+ *   timingEngine: import('@HPG/core').TimingEngine,
+ *   auditRepo: import('@HPG/db').AuditLogRepository,
  *   checkoutBaseUrl: string
  * }} ctx
  */
@@ -69,7 +69,7 @@ export function registerPaymentRoutes(server, ctx) {
         merchant = ctx.merchantRepo.findBySlug(rawMerchantId);
       }
       if (!merchant && typeof ctx.merchantRepo.verifyApiKey === 'function') {
-        // Support developers who put their secret Merchant API Key (`mk_live_...` / webhookSecret) into `data-youpi-key` / `X-Merchant-Id`
+        // Support developers who put their secret Merchant API Key (`mk_live_...` / webhookSecret) into `data-HPG-key` / `X-Merchant-Id`
         const allMerchants = ctx.merchantRepo.findAll();
         const byKey = allMerchants.find(m => ctx.merchantRepo.verifyApiKey(m, rawMerchantId));
         if (byKey) {

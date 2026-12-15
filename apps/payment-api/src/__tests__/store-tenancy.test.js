@@ -7,7 +7,7 @@ import {
   MerchantUserRepository,
   ReceivingAccountRepository,
   StoreRepository
-} from '@youpi/db';
+} from '@HPG/db';
 import { startServer } from '../index.js';
 import { TEST_ADMIN_TOKEN } from '../../../../scripts/test-support.js';
 

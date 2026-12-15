@@ -1,4 +1,4 @@
-package com.youpi.observer;
+package com.HPG.observer;
 
 import android.app.Activity;
 import android.content.ClipData;
@@ -78,8 +78,8 @@ public class ManageActivity extends Activity {
                 if (!signedIn && session != null && home.getScheme().equals(page.getScheme())
                         && home.getAuthority().equals(page.getAuthority())) {
                     signedIn = true;
-                    view.evaluateJavascript("if(!sessionStorage.getItem('youpi_merchant_session')){"
-                            + "sessionStorage.setItem('youpi_merchant_session'," + org.json.JSONObject.quote(session.toString())
+                    view.evaluateJavascript("if(!sessionStorage.getItem('HPG_merchant_session')){"
+                            + "sessionStorage.setItem('HPG_merchant_session'," + org.json.JSONObject.quote(session.toString())
                             + ");location.reload()}", null);
                 }
                 // Browsers offer no clipboard over plain HTTP; route "Copy" through the app.

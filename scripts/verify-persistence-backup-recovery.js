@@ -4,10 +4,10 @@ import { Database } from '../packages/db/src/database.js';
 
 async function verifyPersistenceAndRecovery() {
   console.log('====================================================');
-  console.log('📦 YouPI PG — Persistence, Backup & Recovery Audit');
+  console.log('📦 HPG PG — Persistence, Backup & Recovery Audit');
   console.log('====================================================');
 
-  const liveDbPath = path.resolve('data/youpi_pg.sqlite');
+  const liveDbPath = path.resolve('data/HPG_pg.sqlite');
   console.log('[1/4] Inspecting live SQLite database at:', liveDbPath);
   if (!fs.existsSync(liveDbPath)) {
     throw new Error(`Live database not found: ${liveDbPath}`);

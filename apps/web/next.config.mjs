@@ -9,7 +9,7 @@ const nextConfig = {
     return [
       {
         // The checkout page's framing policy is set per request in src/proxy.ts so it follows
-        // CHECKOUT_FRAME_ANCESTORS / YOUPI_MODE at runtime instead of at build time.
+        // CHECKOUT_FRAME_ANCESTORS / HPG_MODE at runtime instead of at build time.
         source: "/admin/:path*",
         headers: [
           { key: "X-Frame-Options", value: "SAMEORIGIN" },

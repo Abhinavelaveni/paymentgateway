@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { encryptAtRest, decryptAtRest, safeEqual } from '@youpi/common';
+import { encryptAtRest, decryptAtRest, safeEqual } from '@HPG/common';
 
 /** Computes a deterministic SHA-256 hex digest for storing and verifying merchant API keys. */
 export function hashApiKey(rawKey) {

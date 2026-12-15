@@ -25,7 +25,7 @@ import {
   resolveDefaultBranding
 } from '../index.js';
 
-describe('@youpi/common Unit Tests', () => {
+describe('@HPG/common Unit Tests', () => {
   describe('Money and Currency Utilities', () => {
     test('converts valid rupee strings and numbers to integer paise', () => {
       assert.equal(toPaise('200.00'), 20000n);

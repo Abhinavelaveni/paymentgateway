@@ -86,7 +86,7 @@ console.log(`ℹ️  Toolchain:
 const APP_DIR = path.resolve(REPO_ROOT, 'apps/android-observer-app/app');
 const MANIFEST = path.resolve(APP_DIR, 'src/main/AndroidManifest.xml');
 const RES_DIR = path.resolve(APP_DIR, 'src/main/res');
-const JAVA_DIR = path.resolve(APP_DIR, 'src/main/java/com/youpi/observer');
+const JAVA_DIR = path.resolve(APP_DIR, 'src/main/java/com/HPG/observer');
 
 const WORK_DIR = path.resolve(REPO_ROOT, '.tmp_apk_build');
 if (fs.existsSync(WORK_DIR)) {
@@ -99,7 +99,7 @@ fs.mkdirSync(BIN_DIR, { recursive: true });
 
 try {
   // 0. Synchronize banking package allowlist from packages/common/src/upi-providers.js into Java service
-  console.log('🔄 [0/6] Synchronizing Android banking package allowlist from @youpi/common...');
+  console.log('🔄 [0/6] Synchronizing Android banking package allowlist from @HPG/common...');
   syncAndroidAllowlist();
 
   // 1. Compile Java Source Code into Bytecode (.class)
@@ -184,8 +184,8 @@ try {
   // Kept between builds: Android only installs an update signed with the same key.
   const keystorePath = path.join(REPO_ROOT, 'data/.secrets/android-release.keystore');
   fs.mkdirSync(path.dirname(keystorePath), { recursive: true });
-  const ksPass = 'youpipg123';
-  const alias = 'youpi_gateway';
+  const ksPass = 'HPGpg123';
+  const alias = 'HPG_gateway';
 
   if (!fs.existsSync(keystorePath)) execSync(`"${KEYTOOL}" -genkeypair -v -keystore "${keystorePath}" -alias "${alias}" -keyalg RSA -keysize 2048 -validity 10000 -storepass "${ksPass}" -keypass "${ksPass}" -dname "CN=HPG Payment Gateway, OU=Merchant Payments, O=HPG, L=Mumbai, ST=MH, C=IN"`, {
     stdio: 'pipe'

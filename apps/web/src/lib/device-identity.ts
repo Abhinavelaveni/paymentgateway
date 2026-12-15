@@ -1,6 +1,6 @@
 // Device binding layer (parity with the legacy DeviceIdentity object): a per-browser ECDSA key
 // registered with POST /api/v1/devices/register; id + token kept in localStorage and IndexedDB.
-const DB_NAME = "youpi_device_keystore_v1";
+const DB_NAME = "HPG_device_keystore_v1";
 const STORE = "keys";
 
 export interface DeviceCreds {
@@ -64,7 +64,7 @@ function signals() {
     if (ctx) {
       ctx.textBaseline = "top";
       ctx.font = "14px Arial";
-      ctx.fillText("YouPI-PG-Device-Binding-2026", 2, 2);
+      ctx.fillText("HPG-PG-Device-Binding-2026", 2, 2);
       canvasSignature = c.toDataURL().slice(-32);
     }
   } catch {}

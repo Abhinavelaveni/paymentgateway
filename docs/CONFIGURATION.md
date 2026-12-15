@@ -5,9 +5,9 @@
 | Variable | Default Value | Description |
 | :--- | :--- | :--- |
 | `NODE_ENV` | `development` | Runtime environment (`development` or `production`) |
-| `YOUPI_PUBLIC_BIND_HOST` | `127.0.0.1` | Optional bind address for the checkout portal and authenticated merchant-admin entry points. Set to `0.0.0.0` for LAN access; internal APIs, observers, and control center remain loopback-bound |
-| `YOUPI_API_BIND_HOST` | `127.0.0.1` | Optional bind address for the payment API when a paired Android observer needs to reach it on a trusted LAN |
-| `YOUPI_BIND_HOST` | `127.0.0.1` | Bind address for internal services. Leave at loopback when only the checkout and admin entry points need LAN access |
+| `HPG_PUBLIC_BIND_HOST` | `127.0.0.1` | Optional bind address for the checkout portal and authenticated merchant-admin entry points. Set to `0.0.0.0` for LAN access; internal APIs, observers, and control center remain loopback-bound |
+| `HPG_API_BIND_HOST` | `127.0.0.1` | Optional bind address for the payment API when a paired Android observer needs to reach it on a trusted LAN |
+| `HPG_BIND_HOST` | `127.0.0.1` | Bind address for internal services. Leave at loopback when only the checkout and admin entry points need LAN access |
 | `CONTROL_CENTER_PORT` | `8090` | Host port for the Local Process Supervisor |
 | `PAYMENT_API_PORT` | `6100` | Host port for the central Payment Core REST API |
 | `CHECKOUT_PORTAL_PORT` | `7000` | Host port for the customer-facing Checkout page |
@@ -17,26 +17,26 @@
 | `SMS_OBSERVER_PORT` | `6002` | Host port for the Google Messages / SMS Web Automator |
 | `DATABASE_URL` | `postgresql://...` | PostgreSQL connection URL |
 | `USE_SQLITE_FALLBACK` | `true` | When true, uses embedded SQLite if PostgreSQL is unreachable |
-| `SQLITE_DB_PATH` | `./data/youpi_pg.sqlite`| Path to local SQLite database file |
+| `SQLITE_DB_PATH` | `./data/HPG_pg.sqlite`| Path to local SQLite database file |
 | `ENCRYPTION_MASTER_KEY` | `64-hex chars` | 256-bit key for encrypting OAuth credentials and device keys |
 | `JWT_SECRET` | `32+ chars` | Secret key for customer and admin session tokens |
 | `PAYMENT_ACTIVE_WINDOW_MS` | `300000` | Duration of active payment slot (5 minutes = 300,000ms) |
-| `YOUPI_UNIQUE_PAISE` | `false` | Set to `true` so many customers can pay the same amount at the same time. The first order at an amount pays the exact price; a clashing one pays 1-99 paise less and must pay exactly the amount shown. An amount stays reserved across all the merchant's stores while live, for 2 minutes after payment and 30 minutes after an unpaid end. Webhooks and `GET /api/v1/payments/:id` send `amountPaise` (charged) and `orderAmountPaise` (order price): check your order total against `orderAmountPaise`. Orders queue if all amounts are taken. Changes the DB slot index on start. Restart required |
+| `HPG_UNIQUE_PAISE` | `false` | Set to `true` so many customers can pay the same amount at the same time. The first order at an amount pays the exact price; a clashing one pays 1-99 paise less and must pay exactly the amount shown. An amount stays reserved across all the merchant's stores while live, for 2 minutes after payment and 30 minutes after an unpaid end. Webhooks and `GET /api/v1/payments/:id` send `amountPaise` (charged) and `orderAmountPaise` (order price): check your order total against `orderAmountPaise`. Orders queue if all amounts are taken. Changes the DB slot index on start. Restart required |
 | `PUBLIC_API_URL` | _(unset)_ | Address put in the Android pairing QR. Default: the address the admin page was opened on (public URL, or the PC's LAN IP), or the derived API hostname in Cloudflare production mode |
 | `NEXT_WEB_PORT` / `NEXT_WEB_URL` | `7100` / `http://127.0.0.1:7100` | Where the Next.js app listens and where the legacy servers relay to |
-| `YOUPI_WEB_DEV` | `false` | Run `next dev` instead of a production build for the Next.js app |
-| `YOUPI_DEFAULT_MERCHANT_ID` | `00000000-0000-0000-0000-000000000001` | `x-merchant-id` the Next.js `/api` proxy adds when the browser sends none |
+| `HPG_WEB_DEV` | `false` | Run `next dev` instead of a production build for the Next.js app |
+| `HPG_DEFAULT_MERCHANT_ID` | `00000000-0000-0000-0000-000000000001` | `x-merchant-id` the Next.js `/api` proxy adds when the browser sends none |
 | `PAYMENT_PROCESSING_WINDOW_MS` | `30000` | Duration of verification slot (30 seconds = 30,000ms) |
 | `LATE_OBSERVATION_WINDOW_MS` | `1800000` | Safety window for matching late observations (30 minutes) |
 | `ANDROID_ENROLLMENT_SECRET` | auto-generated | Secret used to authorize device QR pairing. If unset, a random value is created in `data/.secrets/android_enrollment_secret` |
 | `ADMIN_API_TOKEN` | auto-generated | Bearer token required by `/api/v1/admin/*` (the Merchant Admin page asks for it once per tab). If unset, a random value is created in `data/.secrets/admin_api_token` |
 | `OBSERVER_API_TOKEN` | auto-generated | Bearer token the local Gmail/SMS observers use to submit observations (`data/.secrets/observer_api_token`) |
 | `COIN_STORE_WEBHOOK_SECRET` | auto-generated | Webhook secret seeded for the default merchant and used by the demo coin store (`data/.secrets/coin_store_webhook_secret`) |
-| `YOUPI_ALLOW_DEV_TOOLS` | unset | Developer test-mode / simulator endpoints (`/admin/dev/*`, `simulate-observation`) are refused when `NODE_ENV=production` unless this is `true` |
+| `HPG_ALLOW_DEV_TOOLS` | unset | Developer test-mode / simulator endpoints (`/admin/dev/*`, `simulate-observation`) are refused when `NODE_ENV=production` unless this is `true` |
 | `GMAIL_REDIRECT_URI` | derived | Gmail OAuth redirect URI. Defaults to `<gmail host from your configured domain>/oauth/callback` |
 | `ANDROID_HEARTBEAT_TIMEOUT_MS` | `180000` | Inactivity window before Android device is marked DISCONNECTED |
-| `CHECKOUT_FRAME_ANCESTORS` | unset (any origin in development, `'self'` in production) | Merchant origins (comma or space separated, e.g. `https://shop.example.com`) allowed to embed `/checkout/:id`. The `hpg.js` modal is an iframe, so a store on a different origin than the checkout portal must be listed here or the browser blocks the modal. When unset, any site may frame the checkout page in development, while a production deployment (either `NODE_ENV=production` or `YOUPI_MODE=production`) fences the page to its own origin. Only bare `http(s)` origins are accepted — a path, query, embedded credential or wildcard is ignored, so the value cannot widen the CSP or inject another directive |
-| `YOUPI_ALLOW_PRIVATE_WEBHOOKS` | unset | Set to `true` to permit merchant webhook URLs on loopback/private networks. Required for self-hosted LAN targets; blocked by default as an SSRF guard |
+| `CHECKOUT_FRAME_ANCESTORS` | unset (any origin in development, `'self'` in production) | Merchant origins (comma or space separated, e.g. `https://shop.example.com`) allowed to embed `/checkout/:id`. The `hpg.js` modal is an iframe, so a store on a different origin than the checkout portal must be listed here or the browser blocks the modal. When unset, any site may frame the checkout page in development, while a production deployment (either `NODE_ENV=production` or `HPG_MODE=production`) fences the page to its own origin. Only bare `http(s)` origins are accepted — a path, query, embedded credential or wildcard is ignored, so the value cannot widen the CSP or inject another directive |
+| `HPG_ALLOW_PRIVATE_WEBHOOKS` | unset | Set to `true` to permit merchant webhook URLs on loopback/private networks. Required for self-hosted LAN targets; blocked by default as an SSRF guard |
 | `DEFAULT_APP_NAME` | `HPG` | Gateway application name displayed in checkout, merchant admin, and transaction notifications |
 | `DEFAULT_PRIMARY_COLOR` | `#2563eb` | Default primary brand color (hex) across customer checkout pages |
 | `DEFAULT_SUPPORT_EMAIL` | `support@hpg.local` | Default support email rendered on customer help modal and receipts |
@@ -127,7 +127,7 @@ The official SDK sends `X-Merchant-Key` automatically when the merchant secret i
 configured, so existing integrations receive the full view with no code change:
 
 ```javascript
-const client = new YoupiPaymentClient({
+const client = new HPGPaymentClient({
   apiUrl: 'https://pay-api.example.com',
   merchantId: '00000000-0000-0000-0000-000000000001',
   webhookSecret: 'your-merchant-webhook-secret'   // enables the merchant-scoped view

@@ -1,5 +1,5 @@
 import { AndroidObserverDriver } from './driver.js';
-import { resolveSecret } from '@youpi/common';
+import { resolveSecret } from '@HPG/common';
 
 /**
  * Android Notification Push Simulator CLI.

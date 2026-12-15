@@ -1,4 +1,4 @@
-# YouPI-PG security & bug-fix status
+# HPG-PG security & bug-fix status
 
 **Status: EXPERIMENTAL; NOT APPROVED FOR REAL-MONEY PRODUCTION.**
 Scope is limited to the fork's `security/webhook-durability-hardening` branch.

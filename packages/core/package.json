@@ -1,5 +1,5 @@
 {
-  "name": "@youpi/core",
+  "name": "@HPG/core",
   "version": "1.0.0",
   "description": "Payment core state machine, observation normalizer, and attribution engine for HPG",
   "type": "module",
@@ -8,7 +8,7 @@
     "test": "node --test src/__tests__/**/*.test.js"
   },
   "dependencies": {
-    "@youpi/common": "*",
-    "@youpi/db": "*"
+    "@HPG/common": "*",
+    "@HPG/db": "*"
   }
 }

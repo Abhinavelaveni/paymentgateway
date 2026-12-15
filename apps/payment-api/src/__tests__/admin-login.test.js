@@ -1,6 +1,6 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
-import { Database } from '@youpi/db';
+import { Database } from '@HPG/db';
 import { startServer } from '../index.js';
 import { authFetch } from '../../../../scripts/test-support.js';
 

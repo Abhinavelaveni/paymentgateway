@@ -1,6 +1,6 @@
 /**
- * YOUPI PG V2 — Safe Package Synchronization Script
- * Synchronizes from the source project to the clean distributable package (YOUPI PG PACKAGE).
+ * HPG PG V2 — Safe Package Synchronization Script
+ * Synchronizes from the source project to the clean distributable package (HPG PG PACKAGE).
  * 
  * Rules:
  * - The source project directory is the sole source of truth.
@@ -15,13 +15,13 @@ const path = require('node:path');
 // Root source directory
 const SOURCE_DIR = path.resolve(__dirname, '..');
 
-// Default target directory: ../YOUPI PG PACKAGE
+// Default target directory: ../HPG PG PACKAGE
 const TARGET_DIR = process.env.TARGET_PACKAGE_DIR || 
   process.argv[2] || 
-  path.resolve(SOURCE_DIR, '..', 'YOUPI PG PACKAGE');
+  path.resolve(SOURCE_DIR, '..', 'HPG PG PACKAGE');
 
 console.log('============================================================');
-console.log('📦 YOUPI PG V2 — PACKAGE SYNCHRONIZATION');
+console.log('📦 HPG PG V2 — PACKAGE SYNCHRONIZATION');
 console.log('============================================================');
 console.log(`[Source Directory]: ${SOURCE_DIR}`);
 console.log(`[Target Package]: ${TARGET_DIR}`);
@@ -202,7 +202,7 @@ console.log('\n[→] Verifying package integrity and sanitation...');
 const forbiddenItems = [
   '.env',
   '.env.production',
-  'data/youpi_pg.sqlite',
+  'data/HPG_pg.sqlite',
   'berrysdk.db',
   '.berry-sessions',
   '.claude',
@@ -226,8 +226,8 @@ const requiredItems = [
   'README.md',
   'docs/DEVELOPER_INTEGRATION.md',
   'docs/DEPLOYMENT.md',
-  'packages/merchant-sdk/src/youpi.js',
-  'apps/checkout-portal/src/sdk/youpi.js',
+  'packages/merchant-sdk/src/HPG.js',
+  'apps/checkout-portal/src/sdk/HPG.js',
   'apps/coin-wallet-store/src/server.js',
   'apps/coin-wallet-store/src/order-success.html',
   'apps/coin-wallet-store/src/order-failed.html',

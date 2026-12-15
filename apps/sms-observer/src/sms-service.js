@@ -1,4 +1,4 @@
-import { PaymentObserverClient } from '@youpi/observer-sdk';
+import { PaymentObserverClient } from '@HPG/observer-sdk';
 import { BankSmsParser } from './sms-parser.js';
 
 export class SmsObserverService {

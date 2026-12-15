@@ -1,4 +1,4 @@
-package com.youpi.observer;
+package com.HPG.observer;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -32,9 +32,9 @@ public class ApiClient {
 
     private static final String TAG = "MittoPayApiClient";
     private static final String DEFAULT_API_URL = "http://192.168.0.233:6100";
-    private static final String KEYSTORE_ALIAS = "youpi_observer_secret_v1";
+    private static final String KEYSTORE_ALIAS = "HPG_observer_secret_v1";
     private static final String PREFS_NAME = "mittopay_gateway_prefs";
-    private static final String LEGACY_PREFS_NAME = "youpi_gateway_prefs";
+    private static final String LEGACY_PREFS_NAME = "HPG_gateway_prefs";
     private static final String OUTBOX_PREFS_NAME = "hpg_outbox";
     private final SharedPreferences prefs;
     private final Context context;

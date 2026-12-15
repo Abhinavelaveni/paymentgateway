@@ -8,8 +8,8 @@ export function startCheckoutServer(port = null, options = {}) {
   const rawServer = checkoutServer.createServer();
 
   // Only the customer-facing relay may opt into LAN access. Internal APIs and
-  // observer services continue to use YOUPI_BIND_HOST and stay loopback-bound.
-  const bindHost = process.env.YOUPI_PUBLIC_BIND_HOST || process.env.YOUPI_BIND_HOST || '127.0.0.1';
+  // observer services continue to use HPG_BIND_HOST and stay loopback-bound.
+  const bindHost = process.env.HPG_PUBLIC_BIND_HOST || process.env.HPG_BIND_HOST || '127.0.0.1';
 
   return new Promise(resolve => {
     const instance = rawServer.listen(finalPort, bindHost, () => {

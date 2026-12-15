@@ -1,8 +1,8 @@
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { Database } from '@youpi/db';
-import { PaymentStatus, ObserverSource } from '@youpi/common';
-import { ObservationNormalizer } from '@youpi/core';
+import { Database } from '@HPG/db';
+import { PaymentStatus, ObserverSource } from '@HPG/common';
+import { ObservationNormalizer } from '@HPG/core';
 import { startServer as startPaymentApi } from '../index.js';
 import { TEST_ADMIN_TOKEN, TEST_OBSERVER_TOKEN } from '../../../../scripts/test-support.js';
 

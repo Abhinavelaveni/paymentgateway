@@ -2,10 +2,10 @@ import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import http from 'node:http';
-import { Database } from '@youpi/db';
+import { Database } from '@HPG/db';
 import { startServer as startPaymentApi } from '../../../payment-api/src/index.js';
 import { startCoinWalletStore } from '../index.js';
-import { generateHmac } from '@youpi/common';
+import { generateHmac } from '@HPG/common';
 
 describe('Coin Top-Up Wallet Demo Store Integration Tests', () => {
   let apiInstance;
@@ -449,11 +449,11 @@ describe('Coin Top-Up Wallet Demo Store Integration Tests', () => {
     assert.ok(res.body.includes('ORD-CAN-000'));
   });
 
-  test('GET /youpi.js is served with CORS for universal frontend integration', async () => {
-    const res = await request('/youpi.js');
+  test('GET /HPG.js is served with CORS for universal frontend integration', async () => {
+    const res = await request('/HPG.js');
     assert.equal(res.status, 200);
-    assert.ok(res.body.includes('YoupiCheckout'));
-    assert.ok(res.body.includes('data-youpi-pay'));
+    assert.ok(res.body.includes('HPGCheckout'));
+    assert.ok(res.body.includes('data-HPG-pay'));
   });
 
   test('Reverse proxy: proxies /api/v1/* requests to payment API directly', async () => {
@@ -481,12 +481,12 @@ describe('Coin Top-Up Wallet Demo Store Integration Tests', () => {
     assert.equal(res.status, 200);
     assert.ok(res.headers['content-type'].includes('application/javascript'));
     assert.ok(res.body.includes('startGatewayPurchase'));
-    assert.ok(res.body.includes('youpi:payment:success'));
+    assert.ok(res.body.includes('HPG:payment:success'));
   });
 
   test('Security: directory traversal attempts on public static assets are blocked', async () => {
     const res = await request('/css/../../package.json');
     // Traversal should not return package.json content with 200
-    assert.ok(res.status === 404 || res.status === 502 || !res.body.includes('"name": "youpi-pg"'));
+    assert.ok(res.status === 404 || res.status === 502 || !res.body.includes('"name": "HPG-pg"'));
   });
 });

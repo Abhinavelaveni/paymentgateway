@@ -1,4 +1,4 @@
--- SQLite Schema for YOUPI PG
+-- SQLite Schema for HPG PG
 -- Native Local / Zero-Dependency Execution
 
 -- 1. Merchants Table
@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS merchants (
     status TEXT NOT NULL DEFAULT 'ACTIVE',
     verification_status TEXT NOT NULL DEFAULT 'UNVERIFIED',
     plan_code TEXT NOT NULL DEFAULT 'starter',
-    branding TEXT NOT NULL DEFAULT '{"primaryColor":"#2563eb","appName":"YOUPI PG","logoUrl":null}',
+    branding TEXT NOT NULL DEFAULT '{"primaryColor":"#2563eb","appName":"HPG PG","logoUrl":null}',
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );

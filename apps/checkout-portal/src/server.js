@@ -3,8 +3,8 @@ import https from 'node:https';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { generateQrSvg } from '@youpi/core';
-import { getInternalServiceToken, relayToNextFrontend } from '@youpi/common';
+import { generateQrSvg } from '@HPG/core';
+import { getInternalServiceToken, relayToNextFrontend } from '@HPG/common';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -19,7 +19,7 @@ const BASE_SECURITY_HEADERS = Object.freeze({
 
 /**
  * Origins allowed to embed the checkout page, from CHECKOUT_FRAME_ANCESTORS
- * (comma or space separated, e.g. "https://shop.example.com"). youpi.js opens the
+ * (comma or space separated, e.g. "https://shop.example.com"). HPG.js opens the
  * checkout in an iframe on the merchant's own site, which `frame-ancestors 'self'`
  * blocks whenever the store and the portal are on different origins. Anything that
  * is not a plain http(s) origin is ignored, so the CSP cannot be widened by accident.
@@ -39,11 +39,11 @@ export function frameAncestorOrigins(raw = process.env.CHECKOUT_FRAME_ANCESTORS)
 }
 
 /**
- * True for production launches. scripts/start.js sets YOUPI_MODE/NODE_ENV to
+ * True for production launches. scripts/start.js sets HPG_MODE/NODE_ENV to
  * 'production'; the dev script and the test runner leave them on development/test.
  */
 export function isProductionLike(env = process.env) {
-  return env.YOUPI_MODE === 'production' || env.NODE_ENV === 'production';
+  return env.HPG_MODE === 'production' || env.NODE_ENV === 'production';
 }
 
 /**
@@ -96,7 +96,7 @@ if (!process.env.BASE_PAYMENT_API_URL && typeof process.loadEnvFile === 'functio
 /**
  * Public entry point of the checkout (port 7000). The checkout UI itself is the Next.js app
  * (apps/web); this server keeps the stable public contract in front of it: the /api proxy,
- * the embeddable SDK (/youpi.js), icons, the QR endpoint and health checks.
+ * the embeddable SDK (/HPG.js), icons, the QR endpoint and health checks.
  */
 export class CheckoutServer {
   /**
@@ -104,7 +104,7 @@ export class CheckoutServer {
    */
   constructor(options = {}) {
     this.apiBaseUrl = options.apiBaseUrl || process.env.PAYMENT_API_URL || process.env.BASE_PAYMENT_API_URL || 'http://localhost:6100';
-    this.sdkScriptPath = path.join(__dirname, 'sdk', 'youpi.js');
+    this.sdkScriptPath = path.join(__dirname, 'sdk', 'HPG.js');
   }
 
   async fetchPaymentState(paymentId) {
@@ -168,8 +168,8 @@ export class CheckoutServer {
         return;
       }
 
-      // Official SDK script: GET /youpi.js or /sdk/youpi-checkout.js
-      if (pathname === '/hpg.js' || pathname === '/youpi.js' || pathname === '/sdk/youpi.js' || pathname === '/sdk/youpi-checkout.js') {
+      // Official SDK script: GET /HPG.js or /sdk/HPG-checkout.js
+      if (pathname === '/hpg.js' || pathname === '/HPG.js' || pathname === '/sdk/HPG.js' || pathname === '/sdk/HPG-checkout.js') {
         try {
           const sdkContent = fs.readFileSync(this.sdkScriptPath, 'utf8');
           res.writeHead(200, {

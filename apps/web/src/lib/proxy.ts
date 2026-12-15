@@ -27,7 +27,7 @@ export const PAYMENT_API_URL =
 export const CONTROL_CENTER_URL =
   process.env.CONTROL_CENTER_URL || `http://127.0.0.1:${process.env.CONTROL_CENTER_PORT || 8090}`;
 const DEFAULT_MERCHANT_ID =
-  process.env.YOUPI_DEFAULT_MERCHANT_ID || "00000000-0000-0000-0000-000000000001";
+  process.env.HPG_DEFAULT_MERCHANT_ID || "00000000-0000-0000-0000-000000000001";
 
 export async function relay(
   req: NextRequest,

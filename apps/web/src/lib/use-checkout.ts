@@ -32,14 +32,14 @@ export function useCheckout(paymentId: string) {
   const [guestName, setGuestNameState] = useState("");
   useEffect(() => {
     try {
-      setGuestNameState(localStorage.getItem("youpi.guest.name") || "");
+      setGuestNameState(localStorage.getItem("HPG.guest.name") || "");
     } catch {}
   }, []);
   const setGuestName = useCallback((n: string) => {
     const clean = n.replace(/[^\p{L}\p{N} .-]/gu, "").trim().slice(0, 30);
     setGuestNameState(clean);
     try {
-      localStorage.setItem("youpi.guest.name", clean);
+      localStorage.setItem("HPG.guest.name", clean);
     } catch {}
   }, []);
 
@@ -49,7 +49,7 @@ export function useCheckout(paymentId: string) {
   const emitHook = useCallback(
     (action: string, details: Record<string, unknown> = {}) => {
       postToMerchant({
-        type: "YOUPI_PAYMENT_HOOK",
+        type: "HPG_PAYMENT_HOOK",
         action,
         paymentId,
         orderId: stateRef.current?.orderId,

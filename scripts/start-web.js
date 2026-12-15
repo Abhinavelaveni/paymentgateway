@@ -5,14 +5,14 @@ import { spawn, spawnSync } from 'node:child_process';
 
 /**
  * Launches the Next.js frontend (apps/web). Forked by the process supervisor when
- * YOUPI_FRONTEND=next; can also be run by hand: `node scripts/start-web.js`.
+ * HPG_FRONTEND=next; can also be run by hand: `node scripts/start-web.js`.
  *
- * Production build by default (built on first start); YOUPI_WEB_DEV=true runs `next dev`.
+ * Production build by default (built on first start); HPG_WEB_DEV=true runs `next dev`.
  */
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const webDir = path.join(rootDir, 'apps', 'web');
 const port = String(process.env.NEXT_WEB_PORT || process.env.PORT || 7100);
-const host = process.env.YOUPI_BIND_HOST || '127.0.0.1';
+const host = process.env.HPG_BIND_HOST || '127.0.0.1';
 const nextBin = path.join(rootDir, 'node_modules', 'next', 'dist', 'bin', 'next');
 
 if (!fs.existsSync(nextBin)) {
@@ -20,7 +20,7 @@ if (!fs.existsSync(nextBin)) {
   process.exit(1);
 }
 
-const dev = String(process.env.YOUPI_WEB_DEV || '').toLowerCase() === 'true';
+const dev = String(process.env.HPG_WEB_DEV || '').toLowerCase() === 'true';
 const env = { ...process.env, PORT: port, NEXT_TELEMETRY_DISABLED: '1' };
 
 if (!dev && !fs.existsSync(path.join(webDir, '.next', 'BUILD_ID'))) {

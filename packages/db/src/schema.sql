@@ -1,4 +1,4 @@
--- PostgreSQL Schema for YOUPI PG
+-- PostgreSQL Schema for HPG PG
 -- Canonical Production Schema
 
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS merchants (
     status VARCHAR(32) NOT NULL DEFAULT 'ACTIVE',
     verification_status VARCHAR(32) NOT NULL DEFAULT 'UNVERIFIED',
     plan_code VARCHAR(64) NOT NULL DEFAULT 'starter',
-    branding TEXT NOT NULL DEFAULT '{"primaryColor":"#2563eb","appName":"YOUPI PG","logoUrl":null}',
+    branding TEXT NOT NULL DEFAULT '{"primaryColor":"#2563eb","appName":"HPG PG","logoUrl":null}',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

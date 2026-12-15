@@ -45,7 +45,7 @@ sudo apt install -y nodejs
 
 # 3. Download and unpack the project source archive
 # Obtain the archive from your project distribution channel, then enter its folder
-cd youpi-pg
+cd HPG-pg
 
 # 4. Install dependencies
 npm install

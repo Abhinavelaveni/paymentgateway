@@ -152,7 +152,7 @@ Because standard UPI alerts do not carry arbitrary merchant metadata, multiple c
 - Other buyers wait in a database-backed FIFO queue with live position streaming.
 - This queue design is intended to reduce ambiguity when matching incoming payments.
 
-### 4. Native Android Observer APK (`com.youpi.observer`)
+### 4. Native Android Observer APK (`com.HPG.observer`)
 
 A lightweight, battery-optimized Android foreground service that captures:
 
@@ -246,7 +246,7 @@ This section is a practical project warning, not a certification, compliance che
 Standard `npm install` works out-of-the-box across all packages and apps without any protocol issues:
 
 ```bash
-cd youpi-pg
+cd HPG-pg
 npm install
 ```
 
@@ -260,7 +260,7 @@ _(The default `.env` is pre-configured for localhost out of the box)._
 
 ### 3. Start the Services
 
-On first launch, HPG automatically provisions `data/youpi_pg.sqlite`, creates the directory if missing, and executes idempotent migrations and baseline seeds. No manual database setup is required:
+On first launch, HPG automatically provisions `data/HPG_pg.sqlite`, creates the directory if missing, and executes idempotent migrations and baseline seeds. No manual database setup is required:
 
 ```bash
 npm run dev
@@ -382,11 +382,11 @@ window.HPG.pay({
 import crypto from "node:crypto";
 
 app.post(
-  "/api/youpi-webhook",
+  "/api/HPG-webhook",
   express.raw({ type: "application/json" }),
   (req, res) => {
     const signature = req.headers["x-gateway-signature"] || "";
-    const secret = process.env.YOUPI_WEBHOOK_SECRET;
+    const secret = process.env.HPG_WEBHOOK_SECRET;
     const expected =
       "sha256=" +
       crypto.createHmac("sha256", secret).update(req.body).digest("hex");
@@ -415,8 +415,8 @@ from fastapi import FastAPI, Request, HTTPException
 
 app = FastAPI()
 
-@app.post("/api/youpi-webhook")
-async def youpi_webhook(request: Request):
+@app.post("/api/HPG-webhook")
+async def HPG_webhook(request: Request):
     raw_body = await request.body()
     signature = request.headers.get("X-Gateway-Signature", "")
     secret = request.app.state.webhook_secret.encode("utf-8")
@@ -438,7 +438,7 @@ async def youpi_webhook(request: Request):
 <?php
 $rawPayload = file_get_contents('php://input');
 $signature = $_SERVER['HTTP_X_GATEWAY_SIGNATURE'] ?? '';
-$secret = getenv('YOUPI_WEBHOOK_SECRET');
+$secret = getenv('HPG_WEBHOOK_SECRET');
 
 $expected = 'sha256=' . hash_hmac('sha256', $rawPayload, $secret);
 
@@ -472,7 +472,7 @@ import (
 	"os"
 )
 
-func youpiWebhookHandler(w http.ResponseWriter, r *http.Request) {
+func HPGWebhookHandler(w http.ResponseWriter, r *http.Request) {
 	rawBody, err := io.ReadAll(r.Body)
 	if err != nil {
 		http.Error(w, "Cannot read body", http.StatusBadRequest)
@@ -481,7 +481,7 @@ func youpiWebhookHandler(w http.ResponseWriter, r *http.Request) {
 	defer r.Body.Close()
 
 	signature := r.Header.Get("X-Gateway-Signature")
-	secret := []byte(os.Getenv("YOUPI_WEBHOOK_SECRET"))
+	secret := []byte(os.Getenv("HPG_WEBHOOK_SECRET"))
 
 	mac := hmac.New(sha256.New, secret)
 	mac.Write(rawBody)
@@ -532,7 +532,7 @@ HPG confirms payments without expensive commercial banking APIs using a triple-l
         ▼                  ▼                  │
 ┌──────────────────────────────────┐          │
 │    NATIVE ANDROID OBSERVER APK   │          │
-│  com.youpi.observer (Foreground) │          │
+│  com.HPG.observer (Foreground) │          │
 │     HMAC-SHA256 Signed Payload   │          │
 └─────────────────┬────────────────┘          │
                   │                           ▼

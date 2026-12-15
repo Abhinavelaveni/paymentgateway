@@ -3,12 +3,12 @@ import path from "node:path";
 
 export const dynamic = "force-dynamic";
 
-// Keeps the embeddable SDK contract (<script src=".../youpi.js">) working when the Next.js
+// Keeps the embeddable SDK contract (<script src=".../HPG.js">) working when the Next.js
 // app is the checkout host. The single source of truth stays apps/checkout-portal/src/sdk.
 export function GET() {
   const candidates = [
-    path.resolve(process.cwd(), "../checkout-portal/src/sdk/youpi.js"),
-    path.resolve(process.cwd(), "apps/checkout-portal/src/sdk/youpi.js"),
+    path.resolve(process.cwd(), "../checkout-portal/src/sdk/HPG.js"),
+    path.resolve(process.cwd(), "apps/checkout-portal/src/sdk/HPG.js"),
   ];
   const file = candidates.find((p) => fs.existsSync(p));
   if (!file) return new Response("SDK not found", { status: 500 });

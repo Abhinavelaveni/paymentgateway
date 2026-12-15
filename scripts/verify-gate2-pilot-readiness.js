@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { getDatabase, runMigrations, PaymentSessionRepository, ObservationRepository, SupportTicketRepository, AuditLogRepository, ReceivingAccountRepository, MerchantRepository } from '@youpi/db';
-import { AttributionEngine } from '@youpi/core';
-import { ObservationNormalizer } from '@youpi/core';
-import { PaymentStatus, ObservationAttributionStatus } from '@youpi/common';
+import { getDatabase, runMigrations, PaymentSessionRepository, ObservationRepository, SupportTicketRepository, AuditLogRepository, ReceivingAccountRepository, MerchantRepository } from '@HPG/db';
+import { AttributionEngine } from '@HPG/core';
+import { ObservationNormalizer } from '@HPG/core';
+import { PaymentStatus, ObservationAttributionStatus } from '@HPG/common';
 
 async function runPilotReadinessVerification() {
   console.log('====================================================');

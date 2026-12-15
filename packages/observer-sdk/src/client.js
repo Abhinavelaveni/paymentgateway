@@ -1,4 +1,4 @@
-import { generateHmac, getObserverToken } from '@youpi/common';
+import { generateHmac, getObserverToken } from '@HPG/common';
 
 export class PaymentObserverClient {
   /**

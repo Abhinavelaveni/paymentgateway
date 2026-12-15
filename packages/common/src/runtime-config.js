@@ -100,8 +100,8 @@ export function deriveCloudflareRoutes(config = {}) {
 export function resolveRuntimeUrls(options = {}) {
   let mode = options.envMode;
   if (!mode) {
-    if (process.env.YOUPI_MODE) {
-      mode = process.env.YOUPI_MODE;
+    if (process.env.HPG_MODE) {
+      mode = process.env.HPG_MODE;
     } else if (process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test') {
       mode = 'localhost';
     } else if (process.env.CLOUDFLARE_DOMAIN) {
@@ -116,7 +116,7 @@ export function resolveRuntimeUrls(options = {}) {
 
   if (mode === 'production') {
     if (!domain) {
-      if ((process.env.NODE_ENV === 'test' || process.env.YOUPI_MODE === 'localhost') && options.envMode !== 'production') {
+      if ((process.env.NODE_ENV === 'test' || process.env.HPG_MODE === 'localhost') && options.envMode !== 'production') {
         mode = 'localhost';
       } else {
         throw new Error('Production Configuration Incomplete: Cloudflare Domain is required when running in PRODUCTION mode.');
@@ -188,7 +188,7 @@ export function createPairingPayload(options = {}) {
 
   return {
     version: 'v1',
-    type: 'YOUPI_SMS_GATEWAY_PAIR',
+    type: 'HPG_SMS_GATEWAY_PAIR',
     serverUrl: serverUrl || 'http://localhost:6100',
     sessionId,
     token,
@@ -205,7 +205,7 @@ export function validatePairingPayload(payload) {
   if (!payload || typeof payload !== 'object') {
     return { valid: false, error: 'INVALID HPG PAIRING QR' };
   }
-  if (payload.type !== 'YOUPI_SMS_GATEWAY_PAIR') {
+  if (payload.type !== 'HPG_SMS_GATEWAY_PAIR') {
     return { valid: false, error: 'INVALID HPG PAIRING QR' };
   }
   if (payload.version !== 'v1') {

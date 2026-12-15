@@ -1,8 +1,8 @@
 import { WebSocketServer } from 'ws';
 import { HttpServer } from '../server.js';
 import { parseImageDataUrl } from '../image-upload.js';
-import { toRupeesString, buildUpiUri, orderReferenceCode, isUniquePaiseEnabled, PaymentStatus, PaymentMethod, UPI_PROVIDERS, isInternalServiceRequest, isValidTransition, getObserverToken } from '@youpi/common';
-import { validateSessionDeviceAccess, verifyRegisteredDeviceCredentials } from '@youpi/core';
+import { toRupeesString, buildUpiUri, orderReferenceCode, isUniquePaiseEnabled, PaymentStatus, PaymentMethod, UPI_PROVIDERS, isInternalServiceRequest, isValidTransition, getObserverToken } from '@HPG/common';
+import { validateSessionDeviceAccess, verifyRegisteredDeviceCredentials } from '@HPG/core';
 import { isAdminRequest, isPaymentOwner } from '../auth-guard.js';
 
 const CLOSED_CHECKOUT_STATES = [
@@ -160,21 +160,21 @@ function sanitizePublicBranding(raw = {}) {
  * Registers customer checkout portal routes.
  * @param {HttpServer} server
  * @param {{
- *   merchantRepo: import('@youpi/db').MerchantRepository,
- *   accountRepo: import('@youpi/db').ReceivingAccountRepository,
- *   sessionRepo: import('@youpi/db').PaymentSessionRepository,
- *   queueEngine: import('@youpi/core').QueueEngine,
- *   timingEngine: import('@youpi/core').TimingEngine
+ *   merchantRepo: import('@HPG/db').MerchantRepository,
+ *   accountRepo: import('@HPG/db').ReceivingAccountRepository,
+ *   sessionRepo: import('@HPG/db').PaymentSessionRepository,
+ *   queueEngine: import('@HPG/core').QueueEngine,
+ *   timingEngine: import('@HPG/core').TimingEngine
  * }} ctx
  */
 /**
  * New UPI sessions require a live SMS observer (Android heartbeat within 5 minutes,
  * or Google Messages connected). Gmail alone is supporting evidence and is not enough.
- * The gate is always on outside tests. Tests opt in with YOUPI_ENFORCE_OBSERVER_HEALTH=true.
+ * The gate is always on outside tests. Tests opt in with HPG_ENFORCE_OBSERVER_HEALTH=true.
  * Recovery: the next create succeeds once a heartbeat is fresh. In-flight sessions are not cancelled.
  */
 export function observerHealthEnforced() {
-  if (process.env.YOUPI_ENFORCE_OBSERVER_HEALTH === 'true') return true;
+  if (process.env.HPG_ENFORCE_OBSERVER_HEALTH === 'true') return true;
   if (process.env.NODE_ENV === 'test') return false;
   return true;
 }
@@ -189,7 +189,7 @@ export function upiObserversAcceptingPayments(health) {
  */
 export async function checkUpiServerHealth(ctx, enabledMethods = [], sellingMode = 'OFFLINE', merchantId = '00000000-0000-0000-0000-000000000001') {
   // 0. Check False Narrative Dev Switch (Active for 10 minutes from enabling time)
-  const productionLock = process.env.NODE_ENV === 'production' || process.env.YOUPI_MODE === 'production';
+  const productionLock = process.env.NODE_ENV === 'production' || process.env.HPG_MODE === 'production';
   try {
     const merchant = ctx.merchantRepo?.findById ? ctx.merchantRepo.findById(merchantId) : null;
     const falseNarrativeUntil = merchant?.branding?.falseNarrativeUntil;

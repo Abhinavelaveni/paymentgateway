@@ -1,4 +1,4 @@
-package com.youpi.observer;
+package com.HPG.observer;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -16,7 +16,7 @@ import android.provider.Settings;
 import android.util.Log;
 
 public class ForegroundService extends Service {
-    public static final String CHANNEL_ID = "youpi_gateway_foreground_channel";
+    public static final String CHANNEL_ID = "HPG_gateway_foreground_channel";
     public static final int NOTIFICATION_ID = 1001;
     private static final String TAG = "HpgForegroundService";
 

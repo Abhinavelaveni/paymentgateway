@@ -3,10 +3,10 @@ import { runMigrations } from '../packages/db/src/migrate.js';
 import { startControlCenter } from '../apps/control-center/src/index.js';
 import { startCloudflaredSafely } from '../packages/common/src/tunnel-command.js';
 
-if (!process.env.YOUPI_MODE) process.env.YOUPI_MODE = 'localhost';
+if (!process.env.HPG_MODE) process.env.HPG_MODE = 'localhost';
 if (!process.env.NODE_ENV) process.env.NODE_ENV = 'development';
 // The Android Observer on a phone needs the Payment API reachable from this LAN.
-if (!process.env.YOUPI_API_BIND_HOST) process.env.YOUPI_API_BIND_HOST = '0.0.0.0';
+if (!process.env.HPG_API_BIND_HOST) process.env.HPG_API_BIND_HOST = '0.0.0.0';
 
 console.log('====================================================');
 console.log('🚀 Starting HPG (Development / Localhost Mode)');

@@ -3,8 +3,8 @@ import https from 'node:https';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getDatabase, MerchantRepository, SupportTicketRepository } from '@youpi/db';
-import { getAdminToken, safeEqual, relayToNextFrontend } from '@youpi/common';
+import { getDatabase, MerchantRepository, SupportTicketRepository } from '@HPG/db';
+import { getAdminToken, safeEqual, relayToNextFrontend } from '@HPG/common';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -57,7 +57,7 @@ if (!process.env.BASE_PAYMENT_API_URL && typeof process.loadEnvFile === 'functio
 export class AdminServer {
   /**
    * @param {{
-   *   db?: import('@youpi/db').Database,
+   *   db?: import('@HPG/db').Database,
    *   apiBaseUrl?: string
    * }} options
    */

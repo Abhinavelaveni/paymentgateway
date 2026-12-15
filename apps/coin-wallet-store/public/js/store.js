@@ -113,7 +113,7 @@ async function startGatewayPurchase() {
     btn.setAttribute('data-amount', currentAmount.toFixed(2));
     btn.setAttribute('data-order-id', orderId);
 
-    // 1. Create order on store backend via YoupiPaymentClient
+    // 1. Create order on store backend via HPGPaymentClient
     const res = await fetch('/api/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -163,8 +163,8 @@ async function startGatewayPurchase() {
 }
 
 // --- OFFICIAL BROWSER PAYMENT EVENT LISTENERS ---
-window.addEventListener('youpi:payment:success', function(e) {
-  console.log('[HPG Event] youpi:payment:success', e.detail);
+window.addEventListener('HPG:payment:success', function(e) {
+  console.log('[HPG Event] HPG:payment:success', e.detail);
   const res = e.detail;
   fetch('/api/verify-payment', {
     method: 'POST',
@@ -183,20 +183,20 @@ window.addEventListener('youpi:payment:success', function(e) {
   }).catch(() => {});
 });
 
-window.addEventListener('youpi:payment:failed', function(e) {
-  console.warn('[HPG Event] youpi:payment:failed', e.detail);
+window.addEventListener('HPG:payment:failed', function(e) {
+  console.warn('[HPG Event] HPG:payment:failed', e.detail);
 });
 
-window.addEventListener('youpi:payment:suspicious', function(e) {
-  console.warn('[HPG Event] youpi:payment:suspicious', e.detail);
+window.addEventListener('HPG:payment:suspicious', function(e) {
+  console.warn('[HPG Event] HPG:payment:suspicious', e.detail);
 });
 
-window.addEventListener('youpi:payment:expired', function(e) {
-  console.warn('[HPG Event] youpi:payment:expired', e.detail);
+window.addEventListener('HPG:payment:expired', function(e) {
+  console.warn('[HPG Event] HPG:payment:expired', e.detail);
 });
 
-window.addEventListener('youpi:payment:cancelled', function(e) {
-  console.log('[HPG Event] youpi:payment:cancelled', e.detail);
+window.addEventListener('HPG:payment:cancelled', function(e) {
+  console.log('[HPG Event] HPG:payment:cancelled', e.detail);
 });
 
 function showCelebrationModal(orderId, paymentId, amount) {

@@ -63,4 +63,4 @@ set `CHECKOUT_FRAME_ANCESTORS` for embedding storefronts.
 SQLite is a single-instance database. Do not scale this deployment horizontally without migrating
 to a shared database implementation that supports the required transaction and uniqueness
 invariants. Private/loopback merchant webhook destinations are blocked unless explicitly enabled
-with `YOUPI_ALLOW_PRIVATE_WEBHOOKS`.
+with `HPG_ALLOW_PRIVATE_WEBHOOKS`.

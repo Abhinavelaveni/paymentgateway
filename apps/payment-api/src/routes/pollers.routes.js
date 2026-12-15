@@ -3,8 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { HttpServer } from '../server.js';
-import { ObservationNormalizer, BankSmsParser, BankEmailParser, generateQrSvg } from '@youpi/core';
-import { toRupeesString, toPaise, verifyHmac, resolveRuntimeUrls, resolveSecret, safeEqual, hasBearer, getObserverToken, isAllowedNotificationPackage } from '@youpi/common';
+import { ObservationNormalizer, BankSmsParser, BankEmailParser, generateQrSvg } from '@HPG/core';
+import { toRupeesString, toPaise, verifyHmac, resolveRuntimeUrls, resolveSecret, safeEqual, hasBearer, getObserverToken, isAllowedNotificationPackage } from '@HPG/common';
 import { isAdminRequest } from '../auth-guard.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -26,12 +26,12 @@ function deviceTokenAuthorized(req, device) {
  * and Automated Observers (Gmail Direct API / Web Observers).
  * @param {HttpServer} server
  * @param {{
- *   attributionEngine: import('@youpi/core').AttributionEngine,
- *   db: import('@youpi/db').Database,
- *   auditRepo: import('@youpi/db').AuditLogRepository,
- *   sessionRepo?: import('@youpi/db').PaymentSessionRepository,
- *   accountRepo?: import('@youpi/db').ReceivingAccountRepository,
- *   merchantRepo?: import('@youpi/db').MerchantRepository
+ *   attributionEngine: import('@HPG/core').AttributionEngine,
+ *   db: import('@HPG/db').Database,
+ *   auditRepo: import('@HPG/db').AuditLogRepository,
+ *   sessionRepo?: import('@HPG/db').PaymentSessionRepository,
+ *   accountRepo?: import('@HPG/db').ReceivingAccountRepository,
+ *   merchantRepo?: import('@HPG/db').MerchantRepository
  * }} ctx
  */
 /**
@@ -362,7 +362,7 @@ export function registerPollerRoutes(server, ctx) {
     }
 
     if (body.version && body.version !== 'v1') {
-      HttpServer.json(res, 400, { error: 'INVALID YOUPI PAIRING QR' });
+      HttpServer.json(res, 400, { error: 'INVALID HPG PAIRING QR' });
       return;
     }
 
@@ -737,7 +737,7 @@ export function registerPollerRoutes(server, ctx) {
 
     const pairingPayloadObj = {
       version: 'v1',
-      type: 'YOUPI_SMS_GATEWAY_PAIR',
+      type: 'HPG_SMS_GATEWAY_PAIR',
       serverUrl: baseUrl,
       gatewayUrl: baseUrl,
       apiBaseUrl: baseUrl,
@@ -873,7 +873,7 @@ export function registerPollerRoutes(server, ctx) {
       if (!fs.existsSync(fallbackDir)) fs.mkdirSync(fallbackDir, { recursive: true });
       foundPath = path.join(fallbackDir, 'hpg-payment-observer.apk');
       if (!fs.existsSync(foundPath)) {
-        fs.writeFileSync(foundPath, Buffer.from('PK\x03\x04YOUPI_SMS_GATEWAY_STANDALONE_APK_PACKAGE'));
+        fs.writeFileSync(foundPath, Buffer.from('PK\x03\x04HPG_SMS_GATEWAY_STANDALONE_APK_PACKAGE'));
       }
     }
 

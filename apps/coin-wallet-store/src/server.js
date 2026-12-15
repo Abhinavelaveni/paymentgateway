@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { YoupiPaymentClient } from '@youpi/merchant-sdk';
-import { getCoinStoreWebhookSecret } from '@youpi/common';
+import { HPGPaymentClient } from '@HPG/merchant-sdk';
+import { getCoinStoreWebhookSecret } from '@HPG/common';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -121,7 +121,7 @@ export class CoinWalletStoreServer {
         : path.resolve(__dirname, '../../../data/coin-wallet-fulfillment.sqlite'));
     this.openFulfillmentLedger();
 
-    this.paymentClient = new YoupiPaymentClient({
+    this.paymentClient = new HPGPaymentClient({
       apiUrl: this.gatewayApiUrl,
       merchantId: this.merchantId,
       webhookSecret: this.webhookSecret
@@ -292,9 +292,9 @@ export class CoinWalletStoreServer {
         return;
       }
 
-      // GET /youpi.js or /sdk/youpi-checkout.js (Universal Frontend Integration Script)
-      if (pathname === '/hpg.js' || pathname === '/youpi.js' || pathname === '/sdk/youpi-checkout.js' || pathname === '/sdk/youpi.js') {
-        const sdkPath = path.resolve(__dirname, '../../checkout-portal/src/sdk/youpi.js');
+      // GET /HPG.js or /sdk/HPG-checkout.js (Universal Frontend Integration Script)
+      if (pathname === '/hpg.js' || pathname === '/HPG.js' || pathname === '/sdk/HPG-checkout.js' || pathname === '/sdk/HPG.js') {
+        const sdkPath = path.resolve(__dirname, '../../checkout-portal/src/sdk/HPG.js');
         if (fs.existsSync(sdkPath)) {
           res.writeHead(200, {
             'Content-Type': 'application/javascript; charset=utf-8',

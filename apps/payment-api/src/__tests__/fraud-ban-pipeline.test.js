@@ -1,13 +1,13 @@
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { Database, CustomerRepository, PaymentSessionRepository, MerchantRepository, AuditLogRepository, ObservationRepository } from '@youpi/db';
-import { extractIntelligentAmount, BankSmsParser, PaymentVerificationPipeline } from '@youpi/core';
+import { Database, CustomerRepository, PaymentSessionRepository, MerchantRepository, AuditLogRepository, ObservationRepository } from '@HPG/db';
+import { extractIntelligentAmount, BankSmsParser, PaymentVerificationPipeline } from '@HPG/core';
 import { startServer as startPaymentApi } from '../index.js';
-import { PaymentStatus, PaymentMethod } from '@youpi/common';
+import { PaymentStatus, PaymentMethod } from '@HPG/common';
 import { authHeadersFor } from '../../../../scripts/test-support.js';
 
-describe('YOUPI PG: Parser Rule Correction & Exact Fraud/Ban System (All 29 Acceptance Tests)', () => {
+describe('HPG PG: Parser Rule Correction & Exact Fraud/Ban System (All 29 Acceptance Tests)', () => {
   let apiInstance;
   let baseUrl;
   let testDb;
@@ -384,7 +384,7 @@ describe('YOUPI PG: Parser Rule Correction & Exact Fraud/Ban System (All 29 Acce
       mobileNumber: '+919876543210'
     });
     const session = createActiveSession('ORD-FRAUD-14', 49900n, cust.id);
-    const rawFakeMessage = 'A/C credited with Rs 499.00 UPI Ref 112233445566 to YOUPI STORE';
+    const rawFakeMessage = 'A/C credited with Rs 499.00 UPI Ref 112233445566 to HPG STORE';
 
     const result = pipeline.process({
       source: 'SMS',
@@ -758,7 +758,7 @@ describe('YOUPI PG: Parser Rule Correction & Exact Fraud/Ban System (All 29 Acce
       body: {
         source: 'SMS',
         sender: '+919876543230',
-        rawText: 'A/C credited with Rs 499.00 UPI Ref 112233445566 to YOUPI STORE'
+        rawText: 'A/C credited with Rs 499.00 UPI Ref 112233445566 to HPG STORE'
       }
     });
 
@@ -804,7 +804,7 @@ describe('YOUPI PG: Parser Rule Correction & Exact Fraud/Ban System (All 29 Acce
       body: {
         source: 'GMAIL',
         sender: 'fakeemail31@test.com',
-        rawText: 'Your account has been credited with ₹999.00 ref 998877665544 to YOUPI STORE'
+        rawText: 'Your account has been credited with ₹999.00 ref 998877665544 to HPG STORE'
       }
     });
 

@@ -1,7 +1,7 @@
 import type { CheckoutState } from "./checkout-types";
 
 /**
- * postMessage bridge to the storefront that embeds the checkout iframe (youpi.js). Event names
+ * postMessage bridge to the storefront that embeds the checkout iframe (HPG.js). Event names
  * and payload shapes are the existing public contract: do not rename them.
  */
 
@@ -24,7 +24,7 @@ export function sanitizeRedirectUrl(candidate: unknown): string | null {
   }
 }
 
-/** Origin of the embedding storefront: referrer first, then the origin youpi.js declares. */
+/** Origin of the embedding storefront: referrer first, then the origin HPG.js declares. */
 export function resolveMerchantOrigin(): string | null {
   try {
     if (document.referrer) {
@@ -34,7 +34,7 @@ export function resolveMerchantOrigin(): string | null {
   } catch {}
   try {
     const params = new URLSearchParams(window.location.search);
-    for (const key of ["youpiParentOrigin", "origin", "merchantOrigin"]) {
+    for (const key of ["HPGParentOrigin", "origin", "merchantOrigin"]) {
       const declared = params.get(key);
       if (!declared) continue;
       const p = new URL(declared, window.location.origin);
@@ -101,10 +101,10 @@ export function getFailedRedirectUrl(state: CheckoutState | null, paymentId: str
 
 /** Tells an embedding storefront the customer left, using every event name the SDK listens for. */
 export function announceClose(storeUrl: string) {
-  postToMerchant({ event: "youpi.modal_close", redirectUrl: storeUrl });
-  postToMerchant({ event: "youpi.close", redirectUrl: storeUrl });
-  postToMerchant({ event: "youpi.cancel", redirectUrl: storeUrl });
-  postToMerchant({ event: "youpi.payment_cancelled", redirectUrl: storeUrl });
+  postToMerchant({ event: "HPG.modal_close", redirectUrl: storeUrl });
+  postToMerchant({ event: "HPG.close", redirectUrl: storeUrl });
+  postToMerchant({ event: "HPG.cancel", redirectUrl: storeUrl });
+  postToMerchant({ event: "HPG.payment_cancelled", redirectUrl: storeUrl });
 }
 
 export function sanitizeUpiUri(raw: unknown): string | null {

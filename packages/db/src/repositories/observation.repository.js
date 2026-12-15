@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { ObservationAttributionStatus } from '@youpi/common';
+import { ObservationAttributionStatus } from '@HPG/common';
 
 export class ObservationRepository {
   /**

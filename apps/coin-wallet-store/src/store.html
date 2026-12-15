@@ -585,9 +585,9 @@
         <pre style="background:#0b1120; border:1px solid #1e293b; border-radius:10px; padding:1rem; color:#f472b6; font-family:monospace; font-size:0.88rem; overflow-x:auto;"><code>// Node.js / Express Webhook Receiver Reference
 import crypto from 'node:crypto';
 
-app.post('/api/youpi-webhook', express.raw({ type: 'application/json' }), (req, res) => {
+app.post('/api/HPG-webhook', express.raw({ type: 'application/json' }), (req, res) => {
   const signature = req.headers['x-gateway-signature']; // 'sha256=...'
-  const webhookSecret = process.env.YOUPI_WEBHOOK_SECRET;
+  const webhookSecret = process.env.HPG_WEBHOOK_SECRET;
 
   // Verify HMAC-SHA256 signature
   const expectedHmac = crypto.createHmac('sha256', webhookSecret).update(req.body).digest('hex');

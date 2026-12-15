@@ -9,9 +9,9 @@
     "test": "node --test src/__tests__/**/*.test.js"
   },
   "dependencies": {
-    "@youpi/common": "*",
-    "@youpi/core": "*",
-    "@youpi/db": "*",
+    "@HPG/common": "*",
+    "@HPG/core": "*",
+    "@HPG/db": "*",
     "ws": "^8.23.2"
   }
 }

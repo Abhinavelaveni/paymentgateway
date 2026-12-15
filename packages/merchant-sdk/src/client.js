@@ -1,6 +1,6 @@
-import { verifyHmac } from '@youpi/common';
+import { verifyHmac } from '@HPG/common';
 
-export class YoupiPaymentClient {
+export class HPGPaymentClient {
   /**
    * @param {{
    *   apiUrl?: string,

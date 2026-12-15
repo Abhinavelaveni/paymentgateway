@@ -1,4 +1,4 @@
-import { ObserverSource, ObservationAttributionStatus, toPaise, calculateObservationFingerprint } from '@youpi/common';
+import { ObserverSource, ObservationAttributionStatus, toPaise, calculateObservationFingerprint } from '@HPG/common';
 
 /**
  * Intelligent Monetary Amount Extractor.

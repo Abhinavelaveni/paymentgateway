@@ -17,7 +17,7 @@ and individual merchant logins. It uses TypeScript, Tailwind CSS, and shadcn/ui.
 In the normal local topology, `checkout-portal` (`7000`) and `merchant-admin` (`6001`) relay page
 requests and static assets to the Next.js service (`7100`). The API listens on `6100`; the control
 center listens on `8090`. `npm start` starts the production services. `npm run dev` starts the
-development services. For direct frontend development, use `npm run dev -w @youpi/web` and open
+development services. For direct frontend development, use `npm run dev -w @HPG/web` and open
 `http://localhost:7100`.
 
 On Render, the Next.js app is the public entry point and proxies API requests to the private API
@@ -51,7 +51,7 @@ validates redirect and UPI targets, and sends credentials in request headers.
 
 ```bash
 npm run typecheck
-npm run build -w @youpi/web
+npm run build -w @HPG/web
 ```
 
 `npm run build` at the repository root runs the TypeScript project build. See the root

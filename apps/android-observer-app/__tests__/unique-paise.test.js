@@ -1,15 +1,15 @@
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { Database } from '@youpi/db';
+import { Database } from '@HPG/db';
 import { startServer as startPaymentApi } from '../../../apps/payment-api/src/index.js';
 import { AndroidObserverDriver } from '../driver.js';
-import { PaymentStatus, resolveSecret } from '@youpi/common';
+import { PaymentStatus, resolveSecret } from '@HPG/common';
 
 const MERCHANT = '00000000-0000-0000-0000-000000000001';
 const ACCOUNT = '00000000-0000-0000-0000-000000000002';
 
 async function boot(port, uniquePaise) {
-  process.env.YOUPI_UNIQUE_PAISE = uniquePaise ? 'true' : 'false';
+  process.env.HPG_UNIQUE_PAISE = uniquePaise ? 'true' : 'false';
   const db = new Database({ inMemory: true });
   const api = await startPaymentApi(port, db);
   const driver = new AndroidObserverDriver({ apiBaseUrl: `http://localhost:${api.port}`, deviceName: 'Paise Tester', deviceModel: 'Pixel' });
@@ -38,7 +38,7 @@ describe('Unique-paise mode ON: many customers pay the same base amount at once'
     env.driver.stopHeartbeat();
     await env.api.close();
     env.db.close();
-    delete process.env.YOUPI_UNIQUE_PAISE;
+    delete process.env.HPG_UNIQUE_PAISE;
   });
 
   test('two ₹100 orders on one UPI ID are both ACTIVE with different amounts', () => {
@@ -147,7 +147,7 @@ describe('Unique-paise mode OFF (default): the one-slot queue is unchanged', () 
     env.driver.stopHeartbeat();
     await env.api.close();
     env.db.close();
-    delete process.env.YOUPI_UNIQUE_PAISE;
+    delete process.env.HPG_UNIQUE_PAISE;
   });
 
   test('a second ₹100 order on the same UPI ID is QUEUED at its original amount', () => {

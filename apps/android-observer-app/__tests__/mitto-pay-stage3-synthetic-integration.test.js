@@ -4,10 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { Database } from '@youpi/db';
+import { Database } from '@HPG/db';
 import { startServer as startPaymentApi } from '../../../apps/payment-api/src/index.js';
 import { AndroidObserverDriver } from '../driver.js';
-import { PaymentStatus, ObservationAttributionStatus, resolveSecret, generateHmac } from '@youpi/common';
+import { PaymentStatus, ObservationAttributionStatus, resolveSecret, generateHmac } from '@HPG/common';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -23,7 +23,7 @@ describe('Mitto Pay Stage 3 — Synthetic Integration & Financial Safety Tests',
 
   before(async () => {
     // Enforce strict dual-channel verification policy for Stage 3 security assertions
-    process.env.YOUPI_VERIFICATION_POLICY = 'REQUIRE_DUAL_CHANNEL';
+    process.env.HPG_VERIFICATION_POLICY = 'REQUIRE_DUAL_CHANNEL';
 
     // Ensure clean database state
     if (fs.existsSync(PERSIST_DB_PATH)) fs.unlinkSync(PERSIST_DB_PATH);
@@ -52,7 +52,7 @@ describe('Mitto Pay Stage 3 — Synthetic Integration & Financial Safety Tests',
     driver.stopHeartbeat();
     await apiInstance.close();
     testDb.close();
-    delete process.env.YOUPI_VERIFICATION_POLICY;
+    delete process.env.HPG_VERIFICATION_POLICY;
     if (fs.existsSync(PERSIST_DB_PATH)) try { fs.unlinkSync(PERSIST_DB_PATH); } catch {}
     const wal = `${PERSIST_DB_PATH}-wal`;
     const shm = `${PERSIST_DB_PATH}-shm`;

@@ -8,7 +8,7 @@
     /* Apply saved theme pref (system | light | dark) before first paint to avoid a flash. */
     (function () {
       var p = 'system';
-      try { var v = localStorage.getItem('youpi-theme'); if (v === 'light' || v === 'dark') p = v; } catch (e) {}
+      try { var v = localStorage.getItem('HPG-theme'); if (v === 'light' || v === 'dark') p = v; } catch (e) {}
       var dark = p === 'dark' || (p === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
       document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
     })();
@@ -194,7 +194,7 @@
 
 <header>
   <div class="brand">
-    <h1>YOUPI Control Center</h1>
+    <h1>HPG Control Center</h1>
     <span>Local process supervisor, port 8090</span>
   </div>
   <div class="header-actions">
@@ -256,8 +256,8 @@
 <script>
   let sse = null;
 
-  window.__youpiAdminAuth = (function () {
-    const KEY = 'youpi_admin_token';
+  window.__HPGAdminAuth = (function () {
+    const KEY = 'HPG_admin_token';
     const nativeFetch = window.fetch.bind(window);
     let pending = null;
 
@@ -332,7 +332,7 @@
     return { token: read, ensure: () => (read() ? Promise.resolve() : prompt()) };
   })();
 
-  const THEME_KEY = 'youpi-theme';
+  const THEME_KEY = 'HPG-theme';
   const themeMQ = window.matchMedia('(prefers-color-scheme: dark)');
 
   function getThemePref() {
@@ -530,7 +530,7 @@
 
   function connectLogsSse() {
     if (sse) sse.close();
-    const token = window.__youpiAdminAuth ? window.__youpiAdminAuth.token() : '';
+    const token = window.__HPGAdminAuth ? window.__HPGAdminAuth.token() : '';
     if (!token) return;
     sse = openAuthenticatedEventStream('/api/logs/stream', token, null, null);
 

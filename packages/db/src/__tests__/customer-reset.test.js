@@ -7,11 +7,11 @@ import { Database, runMigrations } from '../index.js';
 
 test('Production & Development Database Safe Customer Reset and Zero Residue Invariant', () => {
   // This test deletes every customer and ticket, so it must never run against the real data/ folder.
-  process.chdir(fs.mkdtempSync(path.join(os.tmpdir(), 'youpi-reset-')));
+  process.chdir(fs.mkdtempSync(path.join(os.tmpdir(), 'HPG-reset-')));
   delete process.env.DEV_DB_PATH;
 
   // 1. PROD RESET & VERIFICATION
-  const prodPath = path.resolve('data/youpi_pg.sqlite');
+  const prodPath = path.resolve('data/HPG_pg.sqlite');
   if (!fs.existsSync(prodPath)) {
     const parentDir = path.dirname(prodPath);
     if (!fs.existsSync(parentDir)) {
@@ -58,7 +58,7 @@ test('Production & Development Database Safe Customer Reset and Zero Residue Inv
   prodDb.close();
 
   // 2. DEV RESET & VERIFICATION
-  const devPath = process.env.DEV_DB_PATH || path.resolve('data/youpi_pg_dev.sqlite');
+  const devPath = process.env.DEV_DB_PATH || path.resolve('data/HPG_pg_dev.sqlite');
   if (fs.existsSync(devPath)) {
     const devBackupDir = path.resolve('data/backups');
     if (!fs.existsSync(devBackupDir)) {

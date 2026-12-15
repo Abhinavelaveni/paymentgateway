@@ -1,15 +1,15 @@
-import { PaymentStatus } from '@youpi/common';
+import { PaymentStatus } from '@HPG/common';
 
 export class RecoveryEngine {
   /**
    * @param {{
-   *   db: import('@youpi/db').Database,
-   *   sessionRepo: import('@youpi/db').PaymentSessionRepository,
-   *   accountRepo: import('@youpi/db').ReceivingAccountRepository,
+   *   db: import('@HPG/db').Database,
+   *   sessionRepo: import('@HPG/db').PaymentSessionRepository,
+   *   accountRepo: import('@HPG/db').ReceivingAccountRepository,
    *   queueEngine: import('./queue-engine.js').QueueEngine,
    *   timingEngine: import('./timing-engine.js').TimingEngine,
    *   webhookEngine?: import('./webhook-engine.js').WebhookEngine,
-   *   auditRepo?: import('@youpi/db').AuditLogRepository,
+   *   auditRepo?: import('@HPG/db').AuditLogRepository,
    *   eventEmitter?: { emit: (event: string, payload: any) => void }
    * }} options
    */

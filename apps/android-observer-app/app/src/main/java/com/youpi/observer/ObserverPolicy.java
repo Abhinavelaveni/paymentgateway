@@ -1,4 +1,4 @@
-package com.youpi.observer;
+package com.HPG.observer;
 
 /**
  * Single switch for what this observer is allowed to read.

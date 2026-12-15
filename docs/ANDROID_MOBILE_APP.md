@@ -35,7 +35,7 @@ apps/android-observer-app/
 │           ├── res/
 │           │   └── xml/
 │           │       └── network_security_config.xml
-│           └── java/com/youpi/observer/
+│           └── java/com/HPG/observer/
 │               ├── MainActivity.kt                      # Setup, pairing UI & permission prompt
 │               ├── PaymentNotificationListenerService.kt # Core NotificationListenerService
 │               ├── NotificationParser.kt                # Regex parser for PhonePe, GPay, Paytm, Bank SMS
@@ -94,7 +94,7 @@ To ensure Android OEMs (Xiaomi MIUI, Samsung OneUI, OnePlus OxygenOS, Realme/Opp
 ### Step 4: Pair with Gateway
 1. Keep the gateway PC and phone on the same trusted private Wi-Fi network.
 2. For this local development build, the gateway URL is `http://192.168.0.233:6100`.
-   The Payment API must listen on LAN interfaces (`YOUPI_API_BIND_HOST=0.0.0.0`);
+   The Payment API must listen on LAN interfaces (`HPG_API_BIND_HOST=0.0.0.0`);
    `npm run dev` sets this for local development. Allow port 6100 through Windows
    Defender Firewall on the **Private** network profile if prompted.
 3. Open HPG Payment Observer and sign in with the same merchant account as the

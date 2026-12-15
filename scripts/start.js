@@ -23,21 +23,21 @@ try {
 //
 // Production is the default and the ONLY mode that requires a Cloudflare domain: nothing
 // ever falls back to localhost implicitly. A containerised or LAN-only deployment can
-// opt out EXPLICITLY with YOUPI_ALLOW_LOCALHOST_MODE=true together with
-// YOUPI_MODE=localhost, so the operator has asked for it rather than it being a silent
+// opt out EXPLICITLY with HPG_ALLOW_LOCALHOST_MODE=true together with
+// HPG_MODE=localhost, so the operator has asked for it rather than it being a silent
 // fallback.
-const allowLocalhostMode = String(process.env.YOUPI_ALLOW_LOCALHOST_MODE || '').trim().toLowerCase() === 'true';
-const requestedMode = String(process.env.YOUPI_MODE || '').trim().toLowerCase();
+const allowLocalhostMode = String(process.env.HPG_ALLOW_LOCALHOST_MODE || '').trim().toLowerCase() === 'true';
+const requestedMode = String(process.env.HPG_MODE || '').trim().toLowerCase();
 const runInLocalhostMode = allowLocalhostMode && requestedMode === 'localhost';
 
 if (runInLocalhostMode) {
   console.log('\n====================================================');
   console.log('🚀 Starting HPG — Localhost Mode (explicit opt-in)');
   console.log('====================================================');
-  process.env.YOUPI_MODE = 'localhost';
+  process.env.HPG_MODE = 'localhost';
   process.env.NODE_ENV = process.env.NODE_ENV || 'development';
 } else {
-  process.env.YOUPI_MODE = 'production';
+  process.env.HPG_MODE = 'production';
   process.env.NODE_ENV = 'production';
 
   console.log('\n====================================================');

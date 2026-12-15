@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AdminServer } from './server.js';
-import { getDatabase, runMigrations, ensureDatabaseInitialized } from '@youpi/db';
+import { getDatabase, runMigrations, ensureDatabaseInitialized } from '@HPG/db';
 
 export function startAdminServer(port = null, options = {}) {
   const finalPort = port || Number(process.env.MERCHANT_ADMIN_PORT || 6001);
@@ -13,8 +13,8 @@ export function startAdminServer(port = null, options = {}) {
   const rawServer = adminServer.createServer();
 
   // Only the authenticated admin relay may opt into LAN access. Internal APIs and
-  // observer services continue to use YOUPI_BIND_HOST and stay loopback-bound.
-  const bindHost = process.env.YOUPI_PUBLIC_BIND_HOST || process.env.YOUPI_BIND_HOST || '127.0.0.1';
+  // observer services continue to use HPG_BIND_HOST and stay loopback-bound.
+  const bindHost = process.env.HPG_PUBLIC_BIND_HOST || process.env.HPG_BIND_HOST || '127.0.0.1';
 
   return new Promise(resolve => {
     const instance = rawServer.listen(finalPort, bindHost, () => {

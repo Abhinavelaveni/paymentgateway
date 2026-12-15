@@ -119,13 +119,13 @@ export default function CheckoutClient({ paymentId }: { paymentId: string }) {
 
   // Tell the storefront the iframe is ready.
   useEffect(() => {
-    if (isEmbedded()) postToMerchant({ event: "youpi.modal_ready", paymentId });
+    if (isEmbedded()) postToMerchant({ event: "HPG.modal_ready", paymentId });
   }, [paymentId]);
 
   // The storefront's close (X) button asks us to confirm cancellation first.
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
-      if (!e.data || e.data.event !== "youpi.request_cancel") return;
+      if (!e.data || e.data.event !== "HPG.request_cancel") return;
       const origin = resolveMerchantOrigin();
       if (origin && e.origin !== origin) return;
       setCancelOpen(true);
@@ -156,15 +156,15 @@ export default function CheckoutClient({ paymentId }: { paymentId: string }) {
     const s = state.status;
     if (s === "CANCELLED") c.emitHookOnce("CANCEL_CONFIRMED", { status: s });
     if (s === "FAILED" || s === "EXPIRED") c.emitHookOnce("PAYMENT_FAILED", { status: s });
-    if (s === "MANUAL_REVIEW") postToMerchant({ event: "youpi.payment_manual_review", data: state });
+    if (s === "MANUAL_REVIEW") postToMerchant({ event: "HPG.payment_manual_review", data: state });
     if (s === "SUCCESS" || s === "OBSERVED_SUCCESS" || s === "RECONCILED") {
       c.emitHookOnce("PAYMENT_COMPLETED", { amount: state.amount, method: state.method, status: s });
-      const event = s === "OBSERVED_SUCCESS" ? "youpi.payment_observed" : s === "RECONCILED" ? "youpi.payment_reconciled" : "youpi.payment_success";
+      const event = s === "OBSERVED_SUCCESS" ? "HPG.payment_observed" : s === "RECONCILED" ? "HPG.payment_reconciled" : "HPG.payment_success";
       postToMerchant({ event, data: state });
     }
     if (s === "BLOCKED" || state.isBanned || state.fraudDetected) {
       c.emitHookOnce("PAYMENT_BLOCKED", { status: "BLOCKED", reason: state.blockedNotice?.reason || "FRAUDULENT_PAYMENT_INJECTION", orderId: state.orderId });
-      postToMerchant({ event: "youpi.payment_blocked", data: { status: "BLOCKED", isBanned: true, orderId: state.orderId, paymentId } });
+      postToMerchant({ event: "HPG.payment_blocked", data: { status: "BLOCKED", isBanned: true, orderId: state.orderId, paymentId } });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state?.status]);
@@ -228,7 +228,7 @@ export default function CheckoutClient({ paymentId }: { paymentId: string }) {
       const redirectUrl = getFailedRedirectUrl(state, paymentId);
       const reason = state?.status || "FAILED";
       postToMerchant({
-        event: "youpi.payment_failed",
+        event: "HPG.payment_failed",
         data: { orderId: state?.orderId, reason, paymentId, status: reason, redirectUrl },
         orderId: state?.orderId,
         reason,
@@ -236,7 +236,7 @@ export default function CheckoutClient({ paymentId }: { paymentId: string }) {
         status: reason,
         redirectUrl,
       });
-      postToMerchant({ event: "youpi.modal_close", action: "payment_failed", redirectUrl });
+      postToMerchant({ event: "HPG.modal_close", action: "payment_failed", redirectUrl });
     } else {
       window.location.href = getFailedRedirectUrl(state, paymentId);
     }
@@ -277,7 +277,7 @@ export default function CheckoutClient({ paymentId }: { paymentId: string }) {
     }
   }
 
-  // Plain upi://pay link with the order note, as in github.com/youpi-pg/YouPI-PG: the phone offers its UPI apps.
+  // Plain upi://pay link with the order note, as in github.com/HPG-pg/HPG-PG: the phone offers its UPI apps.
   function openUpiApp() {
     const upiUri = buildUpiIntent(state, paymentId);
     if (!upiUri) return;
@@ -486,7 +486,7 @@ export default function CheckoutClient({ paymentId }: { paymentId: string }) {
           <Button
             variant="outline"
             onClick={() => {
-              if (window.parent !== window) postToMerchant({ event: "youpi.payment_blocked_exit", data: { status: "BLOCKED", isBanned: true, orderId: state.orderId } });
+              if (window.parent !== window) postToMerchant({ event: "HPG.payment_blocked_exit", data: { status: "BLOCKED", isBanned: true, orderId: state.orderId } });
               window.location.href = getFailedRedirectUrl(state, paymentId);
             }}
           >

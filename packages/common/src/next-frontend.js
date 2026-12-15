@@ -4,7 +4,7 @@ import https from 'node:https';
 /**
  * Hand-off from the checkout portal (:7000) and merchant admin (:6001) to the Next.js frontend
  * (apps/web, :7100). Those servers stay the public entry points, so the iframe contract
- * (`<host>/checkout/:id`, `/youpi.js`) and existing tunnels/bookmarks keep working.
+ * (`<host>/checkout/:id`, `/HPG.js`) and existing tunnels/bookmarks keep working.
  */
 
 export function nextFrontendUrl(env = process.env) {

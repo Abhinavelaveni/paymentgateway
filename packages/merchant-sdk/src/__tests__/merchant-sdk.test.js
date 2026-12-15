@@ -1,9 +1,9 @@
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { Database, ReceivingAccountRepository, StoreRepository } from '@youpi/db';
+import { Database, ReceivingAccountRepository, StoreRepository } from '@HPG/db';
 import { startServer as startPaymentApi } from '../../../../apps/payment-api/src/index.js';
-import { YoupiPaymentClient } from '../index.js';
-import { generateHmac } from '@youpi/common';
+import { HPGPaymentClient } from '../index.js';
+import { generateHmac } from '@HPG/common';
 
 describe('Merchant SDK Integration Tests', () => {
   let apiInstance;
@@ -33,7 +33,7 @@ describe('Merchant SDK Integration Tests', () => {
       payeeName: 'SDK Branch'
     });
 
-    client = new YoupiPaymentClient({
+    client = new HPGPaymentClient({
       apiUrl: `http://localhost:${apiInstance.port}`,
       merchantId: '00000000-0000-0000-0000-000000000001',
       webhookSecret: merchantSecret

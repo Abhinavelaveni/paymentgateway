@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { parseImageDataUrl } from '../image-upload.js';
-import { isValidEmail, isValidVpa, toRupeesString, validateOutboundWebhookUrl } from '@youpi/common';
+import { isValidEmail, isValidVpa, toRupeesString, validateOutboundWebhookUrl } from '@HPG/common';
 import { HttpServer } from '../server.js';
 
 function bearer(req) {

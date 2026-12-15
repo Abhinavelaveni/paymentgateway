@@ -89,7 +89,7 @@ The active production persistence layer uses Node.js native `node:sqlite` (`Data
 
 On first system boot or after cloning, HPG guarantees zero-config database provisioning:
 
-- Automatically detects if `data/youpi_pg.sqlite` and core tables exist (`SELECT count(*) FROM sqlite_master WHERE type='table' AND name='merchants'`).
+- Automatically detects if `data/HPG_pg.sqlite` and core tables exist (`SELECT count(*) FROM sqlite_master WHERE type='table' AND name='merchants'`).
 - If missing, creates the parent directory `data/` and runs all schema DDL and baseline seeds idempotently before accepting HTTP traffic.
 - Eliminates manual database creation scripts and avoids runtime `SqliteError: no such table` crashes entirely.
 
@@ -128,12 +128,12 @@ flowchart TB
     end
 
     subgraph PersistenceLayer["Storage & Supervision"]
-        SQLiteDB[("SQLite WAL Database<br/>• data/youpi_pg.sqlite<br/>• Strict Foreign Keys<br/>• Atomic BEGIN/COMMIT")]
+        SQLiteDB[("SQLite WAL Database<br/>• data/HPG_pg.sqlite<br/>• Strict Foreign Keys<br/>• Atomic BEGIN/COMMIT")]
         ControlCenter["Control Center (Port 8090)<br/>• Host Process Supervisor<br/>• Health & Log Aggregator"]
     end
 
     BuyerBrowser -->|Interacts with| CheckoutPortal
-    MerchantStore -->|SDK Embed / youpi.js| CheckoutPortal
+    MerchantStore -->|SDK Embed / HPG.js| CheckoutPortal
     CashierPOS -->|Approves Till Cash/Card| AdminDashboard
 
     CheckoutPortal -->|REST & SSE Stream| APIEndpoints
@@ -245,8 +245,8 @@ HPG captures bank credit alerts across three redundant layers:
 
 | Layer       | Component                                     | Mechanism                                                                                                                          | Security & Integrity                                                                                                                                                                    |
 | :---------- | :-------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Layer 1** | **Native Android APK** (`com.youpi.observer`) | Intercepts cellular SMS (`android.provider.Telephony.SMS_RECEIVED`) and bank push notifications via `NotificationListenerService`. | Paired via ephemeral QR enrollment token. Dispatches payloads to `/api/v1/observers/sms` signed with **HMAC-SHA256(deviceSecret)** and anti-replay timestamp drift protection ($<60$s). |
-| **Layer 2** | **Gmail Observer** (Port 6003)                | Google Cloud OAuth2 API polling (`users.messages.list`) or headless CDP Chrome inbox scraper (`@youpi/observer-sdk`).              | Scans incoming bank transaction emails matching regex patterns (HDFC, ICICI, SBI, Axis, Kotak, PNB).                                                                                    |
+| **Layer 1** | **Native Android APK** (`com.HPG.observer`) | Intercepts cellular SMS (`android.provider.Telephony.SMS_RECEIVED`) and bank push notifications via `NotificationListenerService`. | Paired via ephemeral QR enrollment token. Dispatches payloads to `/api/v1/observers/sms` signed with **HMAC-SHA256(deviceSecret)** and anti-replay timestamp drift protection ($<60$s). |
+| **Layer 2** | **Gmail Observer** (Port 6003)                | Google Cloud OAuth2 API polling (`users.messages.list`) or headless CDP Chrome inbox scraper (`@HPG/observer-sdk`).              | Scans incoming bank transaction emails matching regex patterns (HDFC, ICICI, SBI, Axis, Kotak, PNB).                                                                                    |
 | **Layer 3** | **SMS Observer** (Port 6002)                  | Headless Chrome CDP automation pairing with Google Messages for Web (`messages.google.com/web`).                                   | Real-time DOM text parsing extracting incoming SMS banking alerts without physical phone cables.                                                                                        |
 
 #### Unified Normalization & Deduplication
@@ -289,9 +289,9 @@ graph TD
 
 ---
 
-### 4.5 Universal Merchant Integration (`youpi.js`)
+### 4.5 Universal Merchant Integration (`HPG.js`)
 
-HPG distributes a single, framework-independent universal browser bundle: [`/youpi.js`](apps/checkout-portal/src/sdk/youpi.js).
+HPG distributes a single, framework-independent universal browser bundle: [`/HPG.js`](apps/checkout-portal/src/sdk/HPG.js).
 
 #### 1. Zero-JS Declarative Button Embedding
 
@@ -299,12 +299,12 @@ Merchants add the script and declarative attributes to any HTML button:
 
 ```html
 <script
-  src="https://pay.yourdomain.com/youpi.js"
-  data-youpi-key="MERCHANT_PUBLIC_KEY"
+  src="https://pay.yourdomain.com/HPG.js"
+  data-HPG-key="MERCHANT_PUBLIC_KEY"
 ></script>
 
 <button
-  data-youpi-pay
+  data-HPG-pay
   data-order-id="ORD-1001"
   data-amount="499.00"
   data-currency="INR"
@@ -313,12 +313,12 @@ Merchants add the script and declarative attributes to any HTML button:
 </button>
 ```
 
-#### 2. Programmatic Invocation (`Youpi.pay`)
+#### 2. Programmatic Invocation (`HPG.pay`)
 
 For SPAs (React, Next.js, Vue, Nuxt, Angular):
 
 ```javascript
-window.Youpi.pay({
+window.HPG.pay({
   checkoutUrl: session.checkoutUrl,
   order_id: "ORD-1001",
   amount: 499.0,
@@ -339,11 +339,11 @@ window.Youpi.pay({
 
 Driven directly on `window` for reactive UI animations:
 
-- `youpi:payment:success` (`e.detail: { order_id, amount_received, utr }`)
-- `youpi:payment:failed` (`e.detail: { order_id, reason }`)
-- `youpi:payment:suspicious` (`e.detail: { order_id }`)
-- `youpi:payment:expired` (`e.detail: { order_id }`)
-- `youpi:payment:cancelled` (`e.detail: { order_id }`)
+- `HPG:payment:success` (`e.detail: { order_id, amount_received, utr }`)
+- `HPG:payment:failed` (`e.detail: { order_id, reason }`)
+- `HPG:payment:suspicious` (`e.detail: { order_id }`)
+- `HPG:payment:expired` (`e.detail: { order_id }`)
+- `HPG:payment:cancelled` (`e.detail: { order_id }`)
 
 #### 4. Authoritative Webhook Security Contract
 
@@ -358,11 +358,11 @@ Frontend browser events are never trusted for order fulfillment or provisioning 
 import crypto from "node:crypto";
 
 app.post(
-  "/api/youpi-webhook",
+  "/api/HPG-webhook",
   express.raw({ type: "application/json" }),
   (req, res) => {
     const signature = req.headers["x-gateway-signature"] || "";
-    const secret = process.env.YOUPI_WEBHOOK_SECRET;
+    const secret = process.env.HPG_WEBHOOK_SECRET;
     const expected =
       "sha256=" +
       crypto.createHmac("sha256", secret).update(req.body).digest("hex");

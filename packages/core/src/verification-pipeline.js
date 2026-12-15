@@ -7,7 +7,7 @@ import {
   normalizeEmail,
   normalizeMobile,
   isUniquePaiseEnabled
-} from '@youpi/common';
+} from '@HPG/common';
 import { extractIntelligentAmount } from './bank-sms-parser.js';
 import { ObservationNormalizer } from './normalizer.js';
 
@@ -82,13 +82,13 @@ const FRAUD_PATTERNS = [
 export class PaymentVerificationPipeline {
   /**
    * @param {{
-   *   db: import('@youpi/db').Database,
-   *   sessionRepo: import('@youpi/db').PaymentSessionRepository,
-   *   obsRepo: import('@youpi/db').ObservationRepository,
-   *   customerRepo?: import('@youpi/db').CustomerRepository,
+   *   db: import('@HPG/db').Database,
+   *   sessionRepo: import('@HPG/db').PaymentSessionRepository,
+   *   obsRepo: import('@HPG/db').ObservationRepository,
+   *   customerRepo?: import('@HPG/db').CustomerRepository,
    *   attributionEngine: import('./attribution-engine.js').AttributionEngine,
-   *   auditRepo?: import('@youpi/db').AuditLogRepository,
-   *   merchantRepo?: import('@youpi/db').MerchantRepository
+   *   auditRepo?: import('@HPG/db').AuditLogRepository,
+   *   merchantRepo?: import('@HPG/db').MerchantRepository
    * }} options
    */
   constructor(options) {
@@ -409,7 +409,7 @@ export class PaymentVerificationPipeline {
         emailDomain === 'fin.in' ||
         Array.from(KNOWN_BANK_DOMAINS).some(root => emailDomain === root || emailDomain.endsWith('.' + root));
       // In automated test suite or local dev, allow TEST sender and legacy test fixture domains
-      const isValidDomain = isBankDomain || sender === 'TEST' || cleanEmail === 'TEST' || sender === 'gmail-browser-automator' || emailDomain.endsWith('.youpi.local');
+      const isValidDomain = isBankDomain || sender === 'TEST' || cleanEmail === 'TEST' || sender === 'gmail-browser-automator' || emailDomain.endsWith('.HPG.local');
 
       if (!isValidDomain) {
         if (!isAttributableToCustomer) {

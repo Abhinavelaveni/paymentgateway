@@ -18,7 +18,7 @@ import { StoreSettings, useMerchantSettings } from "./store-settings";
 import { Logo } from "@/components/logo";
 import { toJpegDataUrl } from "@/lib/image";
 
-const THEME_KEY = "youpi-theme";
+const THEME_KEY = "HPG-theme";
 
 function TokenDialog({ open, onMerchantLogin }: { open: boolean; onMerchantLogin: () => void }) {
   const admin = useAdmin();
@@ -128,7 +128,7 @@ function AdminLoginSettings() {
   );
 }
 
-const MERCHANT_SESSION_KEY = "youpi_merchant_session";
+const MERCHANT_SESSION_KEY = "HPG_merchant_session";
 
 type MerchantSession = { token: string; user?: { id: string; merchantId: string; name: string; email: string; role: string; mustChangePassword?: boolean }; merchant?: { id: string; businessName: string; slug?: string } };
 type MerchantStore = { id: string; name: string; slug: string; status: string; isDefault: boolean };

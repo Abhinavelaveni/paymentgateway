@@ -1,5 +1,5 @@
 {
-  "name": "@youpi/db",
+  "name": "@HPG/db",
   "version": "1.0.0",
   "description": "Database layer, migrations, and repository abstractions for HPG",
   "type": "module",
@@ -8,9 +8,9 @@
     "test": "node --test src/__tests__/**/*.test.js"
   },
   "dependencies": {
-    "@youpi/common": "*"
+    "@HPG/common": "*"
   },
   "devDependencies": {
-    "@youpi/core": "*"
+    "@HPG/core": "*"
   }
 }

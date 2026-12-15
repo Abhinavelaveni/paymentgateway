@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { isUniquePaiseEnabled } from '@youpi/common';
+import { isUniquePaiseEnabled } from '@HPG/common';
 
 export class ReceivingAccountRepository {
   /**

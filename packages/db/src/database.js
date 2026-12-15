@@ -68,7 +68,7 @@ export class Database {
           ? process.env.SQLITE_DB_PATH
           : path.resolve(repoRoot, process.env.SQLITE_DB_PATH);
       } else {
-        dbPath = path.resolve(repoRoot, 'data/youpi_pg.sqlite');
+        dbPath = path.resolve(repoRoot, 'data/HPG_pg.sqlite');
       }
       const dir = path.dirname(dbPath);
       if (!fs.existsSync(dir)) {

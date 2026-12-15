@@ -1,4 +1,4 @@
-# YOUPI PG V2 Engineering Standard
+# HPG PG V2 Engineering Standard
 
 This document describes implementation, security, and payment lifecycle requirements for the source distribution.
 

@@ -1,8 +1,8 @@
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { Database } from '@youpi/db';
+import { Database } from '@HPG/db';
 import { startServer as startPaymentApi } from '../../../../apps/payment-api/src/index.js';
-import { YoupiPaymentClient, YoupiCheckout, Youpi } from '../index.js';
+import { HPGPaymentClient, HPGCheckout, HPG } from '../index.js';
 
 describe('Universal HPG One-Script Integration Tests', () => {
   let apiInstance;
@@ -18,19 +18,19 @@ describe('Universal HPG One-Script Integration Tests', () => {
     testDb.close();
   });
 
-  test('SDK exports both YoupiCheckout and Youpi aliases', () => {
-    assert.ok(YoupiCheckout);
-    assert.ok(Youpi);
-    assert.equal(YoupiCheckout, Youpi);
-    assert.equal(typeof Youpi.pay, 'function');
-    assert.equal(typeof Youpi.open, 'function');
-    assert.equal(typeof Youpi.handleButtonClick, 'function');
+  test('SDK exports both HPGCheckout and HPG aliases', () => {
+    assert.ok(HPGCheckout);
+    assert.ok(HPG);
+    assert.equal(HPGCheckout, HPG);
+    assert.equal(typeof HPG.pay, 'function');
+    assert.equal(typeof HPG.open, 'function');
+    assert.equal(typeof HPG.handleButtonClick, 'function');
   });
 
-  test('Youpi.pay creates payment session and resolves checkoutUrl on backend', async () => {
+  test('HPG.pay creates payment session and resolves checkoutUrl on backend', async () => {
     // Mock fetch for headless Node environment
     const orderId = `PAY-TEST-${Date.now()}`;
-    const instance = new YoupiCheckout({
+    const instance = new HPGCheckout({
       apiUrl: `http://localhost:${apiInstance.port}`,
       orderId,
       amount: '499.00',
@@ -45,7 +45,7 @@ describe('Universal HPG One-Script Integration Tests', () => {
   test('Button attribute extractor correctly parses customer and metadata attributes', () => {
     // Mock DOM button element
     const mockAttrs = {
-      'data-youpi-pay': '',
+      'data-HPG-pay': '',
       'data-order-id': 'ORD-BTN-101',
       'data-amount': '750',
       'data-currency': 'INR',
@@ -79,7 +79,7 @@ describe('Universal HPG One-Script Integration Tests', () => {
     try {
       const results = [];
       const checkoutWindow = {};
-      const instance = new YoupiCheckout({ apiUrl: 'http://localhost:1', orderId: 'O-2', amount: '10.00', handler: r => results.push(r) });
+      const instance = new HPGCheckout({ apiUrl: 'http://localhost:1', orderId: 'O-2', amount: '10.00', handler: r => results.push(r) });
       instance._iframe = { contentWindow: checkoutWindow };
       instance._iframeOrigin = 'https://pay.example.com';
       instance.close = () => {};
@@ -87,7 +87,7 @@ describe('Universal HPG One-Script Integration Tests', () => {
       instance._handleMessage({
         source: checkoutWindow,
         origin: 'https://pay.example.com',
-        data: { event: 'youpi.payment_success', data: { orderId: 'O-2', amount: '10.00', utr: '123456789012' } }
+        data: { event: 'HPG.payment_success', data: { orderId: 'O-2', amount: '10.00', utr: '123456789012' } }
       });
 
       assert.equal(results.length, 1);
@@ -103,11 +103,11 @@ describe('Universal HPG One-Script Integration Tests', () => {
     try {
       let handled = 0;
       const checkoutWindow = {};
-      const instance = new YoupiCheckout({ apiUrl: 'http://localhost:1', orderId: 'O-1', amount: '10.00', handler: () => { handled++; } });
+      const instance = new HPGCheckout({ apiUrl: 'http://localhost:1', orderId: 'O-1', amount: '10.00', handler: () => { handled++; } });
       instance._iframe = { contentWindow: checkoutWindow };
       instance._iframeOrigin = 'https://pay.example.com';
       instance.close = () => {};
-      const forged = { event: 'youpi.payment_success', data: { order_id: 'O-1', amount_received: '10.00', utr: '123456789012' } };
+      const forged = { event: 'HPG.payment_success', data: { order_id: 'O-1', amount_received: '10.00', utr: '123456789012' } };
 
       instance._handleMessage({ source: {}, origin: 'https://pay.example.com', data: forged });
       instance._handleMessage({ source: checkoutWindow, origin: 'https://evil.example', data: forged });

@@ -1,8 +1,8 @@
 import { test, describe, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { Database, ensureDatabaseInitialized, runMigrations, PaymentSessionRepository, ObservationRepository } from '@youpi/db';
-import { AttributionEngine } from '@youpi/core';
+import { Database, ensureDatabaseInitialized, runMigrations, PaymentSessionRepository, ObservationRepository } from '@HPG/db';
+import { AttributionEngine } from '@HPG/core';
 import { ObserverPollerService } from '../services/observer-poller.service.js';
 
 describe('ObserverPollerService Hardening & Concurrency Protection', () => {

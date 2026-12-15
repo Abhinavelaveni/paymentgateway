@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
 import { HttpServer } from '../server.js';
 import { bearerToken, createAdminSession, endAdminSession, endAdminSessions } from '../auth-guard.js';
-import { PaymentStatus, PaymentMethod, SellingMode, AuditActorType, isValidVpa, isValidEmail, hashPassword, verifyPassword, toRupeesString, deriveCloudflareRoutes, resolveRuntimeUrls, resolveGmailRedirectUri, createOAuthState, validateOutboundWebhookUrl } from '@youpi/common';
-import { PaymentVerificationPipeline } from '@youpi/core';
+import { PaymentStatus, PaymentMethod, SellingMode, AuditActorType, isValidVpa, isValidEmail, hashPassword, verifyPassword, toRupeesString, deriveCloudflareRoutes, resolveRuntimeUrls, resolveGmailRedirectUri, createOAuthState, validateOutboundWebhookUrl } from '@HPG/common';
+import { PaymentVerificationPipeline } from '@HPG/core';
 import { globalTunnelManager } from '../services/tunnel-manager.js';
 
 function resolveSellingModeAndMethods(body, currentBranding = {}) {
@@ -71,12 +71,12 @@ function resolveSellingModeAndMethods(body, currentBranding = {}) {
  * Registers merchant admin dashboard routes.
  * @param {HttpServer} server
  * @param {{
- *   db: import('@youpi/db').Database,
- *   sessionRepo: import('@youpi/db').PaymentSessionRepository,
- *   accountRepo: import('@youpi/db').ReceivingAccountRepository,
- *   merchantRepo: import('@youpi/db').MerchantRepository,
- *   auditRepo: import('@youpi/db').AuditLogRepository,
- *   queueEngine: import('@youpi/core').QueueEngine
+ *   db: import('@HPG/db').Database,
+ *   sessionRepo: import('@HPG/db').PaymentSessionRepository,
+ *   accountRepo: import('@HPG/db').ReceivingAccountRepository,
+ *   merchantRepo: import('@HPG/db').MerchantRepository,
+ *   auditRepo: import('@HPG/db').AuditLogRepository,
+ *   queueEngine: import('@HPG/core').QueueEngine
  * }} ctx
  */
 export function registerAdminRoutes(server, ctx) {

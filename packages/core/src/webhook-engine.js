@@ -1,13 +1,13 @@
 import crypto from 'node:crypto';
-import { PaymentSessionRepository } from '@youpi/db';
-import { generateHmac, toRupeesString, orderAmountPaise, validateOutboundWebhookUrl } from '@youpi/common';
+import { PaymentSessionRepository } from '@HPG/db';
+import { generateHmac, toRupeesString, orderAmountPaise, validateOutboundWebhookUrl } from '@HPG/common';
 import { toPublicOutcome, isDispatchableOutcome, isTerminalStatus, settlementStateFor } from './state-machine.js';
 
 export class WebhookEngine {
   /**
    * @param {{
-   *   db: import('@youpi/db').Database,
-   *   merchantRepo: import('@youpi/db').MerchantRepository,
+   *   db: import('@HPG/db').Database,
+   *   merchantRepo: import('@HPG/db').MerchantRepository,
    *   maxRetries?: number
    * }} options
    */

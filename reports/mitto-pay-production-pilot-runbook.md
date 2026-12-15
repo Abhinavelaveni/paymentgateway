@@ -2,9 +2,9 @@
 
 **Document Version:** 1.0.0  
 **Effective Date:** 2026-10-21  
-**Target Environment:** Oracle VM `130.210.28.51` (`youpi-staging.service`)  
+**Target Environment:** Oracle VM `130.210.28.51` (`HPG-staging.service`)  
 **Authorized Merchant / Agency:** `VVANFTTKRA` (`cmrnlpf9z0001ju04htfqb9my`, V-Visa)  
-**Safety Status:** Restricted Pilot (Zoho Payments remains V-Visa primary; `ENABLE_YOUPI_UPI=false`)
+**Safety Status:** Restricted Pilot (Zoho Payments remains V-Visa primary; `ENABLE_HPG_UPI=false`)
 
 ---
 
@@ -15,10 +15,10 @@
   ```bash
   CANARY_MODE=true
   CANARY_MERCHANT_ALLOWLIST=VVANFTTKRA
-  YOUPI_VERIFICATION_POLICY=REQUIRE_DUAL_CHANNEL
+  HPG_VERIFICATION_POLICY=REQUIRE_DUAL_CHANNEL
   ```
 - **Boundary Enforcement:**
-  1. `assertCanaryMerchantAllowed` in `@youpi/common`: verifies that incoming request metadata `agencyVvisaUid` strictly equals `VVANFTTKRA` and that server-resolved merchant branding includes `vvisaUid: "VVANFTTKRA"`.
+  1. `assertCanaryMerchantAllowed` in `@HPG/common`: verifies that incoming request metadata `agencyVvisaUid` strictly equals `VVANFTTKRA` and that server-resolved merchant branding includes `vvisaUid: "VVANFTTKRA"`.
   2. `PaymentSessionRepository.create`: database boundary check throws `CanaryMerchantUnauthorizedError` (HTTP 403) before inserting into `payment_sessions`.
   3. `checkout.routes.js` (`handleEndAndRestartPayment`): blocks restart/re-binding attempts for unauthorized sessions.
 
@@ -41,13 +41,13 @@
 ## 2. Pre-Flight Verification Checklist
 
 Before initiating any real pilot transaction, verify:
-1. `youpi-staging.service` is active:
+1. `HPG-staging.service` is active:
    ```bash
-   ssh -i C:\Users\vinod\.ssh\id_ed25519_oracle_staging ubuntu@130.210.28.51 "systemctl is-active youpi-staging.service"
+   ssh -i C:\Users\vinod\.ssh\id_ed25519_oracle_staging ubuntu@130.210.28.51 "systemctl is-active HPG-staging.service"
    ```
 2. Deployed Git commit matches approved Release Candidate:
    ```bash
-   ssh -i C:\Users\vinod\.ssh\id_ed25519_oracle_staging ubuntu@130.210.28.51 "cat /opt/youpi-pg/DEPLOYED_COMMIT"
+   ssh -i C:\Users\vinod\.ssh\id_ed25519_oracle_staging ubuntu@130.210.28.51 "cat /opt/HPG-pg/DEPLOYED_COMMIT"
    # Must return: 9e4763c66c82c8ba246f00b6fa3347428be7be38
    ```
 3. Cloudflare tunnel and API reachability:
@@ -56,7 +56,7 @@ Before initiating any real pilot transaction, verify:
 4. Gmail Observer active on VM:
    - `curl -s http://127.0.0.1:6003/health` → `{"status":"UP","service":"gmail-observer","lifecycleState":"ACTIVE", ...}`
 5. V-Visa production configuration:
-   - `ENABLE_YOUPI_UPI=false` (verified in `src/lib/env.ts`).
+   - `ENABLE_HPG_UPI=false` (verified in `src/lib/env.ts`).
 
 ---
 
@@ -66,12 +66,12 @@ If an anomaly occurs (duplicate ledger entry, unauthorized merchant access, or u
 
 ### Step 1: Immediately Stop Gateway
 ```bash
-ssh -i C:\Users\vinod\.ssh\id_ed25519_oracle_staging ubuntu@130.210.28.51 "sudo systemctl stop youpi-staging.service"
+ssh -i C:\Users\vinod\.ssh\id_ed25519_oracle_staging ubuntu@130.210.28.51 "sudo systemctl stop HPG-staging.service"
 ```
 
 ### Step 2: Restore Known-Good Snapshot
 ```bash
-ssh -i C:\Users\vinod\.ssh\id_ed25519_oracle_staging ubuntu@130.210.28.51 "sudo rm -rf /opt/youpi-pg && sudo cp -r /opt/youpi-pg-backup-pre-mitto-canary /opt/youpi-pg && sudo systemctl start youpi-staging.service"
+ssh -i C:\Users\vinod\.ssh\id_ed25519_oracle_staging ubuntu@130.210.28.51 "sudo rm -rf /opt/HPG-pg && sudo cp -r /opt/HPG-pg-backup-pre-mitto-canary /opt/HPG-pg && sudo systemctl start HPG-staging.service"
 ```
 
 ### Step 3: Quarantine Transaction

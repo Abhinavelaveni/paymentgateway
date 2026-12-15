@@ -1,4 +1,4 @@
-# @youpi/mcp-server
+# @HPG/mcp-server
 
 Model Context Protocol (MCP) server for **HPG**, enabling AI coding assistants (Claude Desktop, Antigravity, Cursor, Cline) to directly interact with, audit, and simulate payment gateway operations.
 
@@ -8,9 +8,9 @@ Model Context Protocol (MCP) server for **HPG**, enabling AI coding assistants (
 
 | Tool Name | Description |
 | :--- | :--- |
-| **`youpi_check_gateway_health`** | Inspects HTTP operational readiness across ports (6100 Core, 7000 Checkout, 6001 Admin, 6002 SMS, 6003 Gmail). |
-| **`youpi_verify_webhook`** | Verifies HMAC-SHA256 signature over raw request bytes and checks timestamp freshness. |
-| **`youpi_simulate_bank_notification`** | Formats realistic Indian bank SMS templates (SBI, HDFC, ICICI, Axis, Kotak, PNB) and generates mock observer payloads. |
+| **`HPG_check_gateway_health`** | Inspects HTTP operational readiness across ports (6100 Core, 7000 Checkout, 6001 Admin, 6002 SMS, 6003 Gmail). |
+| **`HPG_verify_webhook`** | Verifies HMAC-SHA256 signature over raw request bytes and checks timestamp freshness. |
+| **`HPG_simulate_bank_notification`** | Formats realistic Indian bank SMS templates (SBI, HDFC, ICICI, Axis, Kotak, PNB) and generates mock observer payloads. |
 
 ---
 
@@ -21,9 +21,9 @@ Add to your MCP client configuration (`claude_desktop_config.json` or Antigravit
 ```json
 {
   "mcpServers": {
-    "youpi-pg": {
+    "HPG-pg": {
       "command": "node",
-      "args": ["packages/youpi-mcp/src/index.js"],
+      "args": ["packages/HPG-mcp/src/index.js"],
       "env": {
         "NODE_ENV": "development"
       }
@@ -37,5 +37,5 @@ Add to your MCP client configuration (`claude_desktop_config.json` or Antigravit
 ## Running Standalone
 
 ```bash
-node packages/youpi-mcp/src/index.js
+node packages/HPG-mcp/src/index.js
 ```

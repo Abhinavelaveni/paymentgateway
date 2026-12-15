@@ -1,12 +1,12 @@
-import { PaymentStatus, isUniquePaiseEnabled } from '@youpi/common';
+import { PaymentStatus, isUniquePaiseEnabled } from '@HPG/common';
 
 export class QueueEngine {
   /**
    * @param {{
-   *   sessionRepo: import('@youpi/db').PaymentSessionRepository,
-   *   accountRepo: import('@youpi/db').ReceivingAccountRepository,
+   *   sessionRepo: import('@HPG/db').PaymentSessionRepository,
+   *   accountRepo: import('@HPG/db').ReceivingAccountRepository,
    *   eventEmitter?: { emit: (event: string, payload: any) => void },
-   *   auditRepo?: import('@youpi/db').AuditLogRepository,
+   *   auditRepo?: import('@HPG/db').AuditLogRepository,
    *   activeDurationMs?: number
    * }} options
    */

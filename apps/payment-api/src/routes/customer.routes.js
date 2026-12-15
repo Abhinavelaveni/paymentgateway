@@ -1,14 +1,14 @@
 import { HttpServer } from '../server.js';
-import { normalizeEmail, normalizeMobile, isValidEmail, isValidMobile, isValidPassword } from '@youpi/common';
+import { normalizeEmail, normalizeMobile, isValidEmail, isValidMobile, isValidPassword } from '@HPG/common';
 
 /**
  * Registers gateway-owned customer identity and session routes.
  * @param {HttpServer} server
  * @param {{
- *   customerRepo: import('@youpi/db').CustomerRepository,
- *   customerSessionRepo: import('@youpi/db').CustomerSessionRepository,
- *   sessionRepo: import('@youpi/db').PaymentSessionRepository,
- *   auditRepo: import('@youpi/db').AuditLogRepository
+ *   customerRepo: import('@HPG/db').CustomerRepository,
+ *   customerSessionRepo: import('@HPG/db').CustomerSessionRepository,
+ *   sessionRepo: import('@HPG/db').PaymentSessionRepository,
+ *   auditRepo: import('@HPG/db').AuditLogRepository
  * }} ctx
  */
 export function registerCustomerRoutes(server, ctx) {
@@ -19,7 +19,7 @@ export function registerCustomerRoutes(server, ctx) {
       return authHeader.slice(7).trim();
     }
     const cookieHeader = req.headers['cookie'] || '';
-    const match = cookieHeader.match(/youpi_session=([^;]+)/);
+    const match = cookieHeader.match(/HPG_session=([^;]+)/);
     if (match) {
       return match[1].trim();
     }
@@ -29,7 +29,7 @@ export function registerCustomerRoutes(server, ctx) {
   // Helper to set session cookie header
   function buildSessionCookie(token, maxAgeSeconds = 30 * 24 * 3600) {
     const isProd = process.env.NODE_ENV === 'production';
-    return `youpi_session=${token}; Path=/; Max-Age=${maxAgeSeconds}; HttpOnly; SameSite=Lax${isProd ? '; Secure' : ''}`;
+    return `HPG_session=${token}; Path=/; Max-Age=${maxAgeSeconds}; HttpOnly; SameSite=Lax${isProd ? '; Secure' : ''}`;
   }
 
   server.post('/api/v1/customer/register', async (req, res) => {
@@ -41,7 +41,7 @@ export function registerCustomerRoutes(server, ctx) {
     const resolvedMobile = normalizeMobile(mobileNumber || body.phoneNumber);
     let resolvedEmail = normalizeEmail(email);
     if (!resolvedEmail && resolvedMobile) {
-      resolvedEmail = `${resolvedMobile}@customer.youpi.local`;
+      resolvedEmail = `${resolvedMobile}@customer.HPG.local`;
     }
     const resolvedPassword = password;
 
@@ -236,7 +236,7 @@ export function registerCustomerRoutes(server, ctx) {
       ctx.customerSessionRepo.revokeToken(token);
     }
 
-    res.setHeader('Set-Cookie', 'youpi_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax');
+    res.setHeader('Set-Cookie', 'HPG_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax');
     HttpServer.json(res, 200, { success: true, message: 'Logged out successfully.' });
   });
 

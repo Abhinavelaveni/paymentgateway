@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
-import { getCoinStoreWebhookSecret, LEGACY_DEFAULT_WEBHOOK_SECRET, resolveDefaultBranding, isUniquePaiseEnabled } from '@youpi/common';
+import { getCoinStoreWebhookSecret, LEGACY_DEFAULT_WEBHOOK_SECRET, resolveDefaultBranding, isUniquePaiseEnabled } from '@HPG/common';
 import { getDatabase } from './database.js';
 import { MerchantRepository } from './repositories/merchant.repository.js';
 import { StoreRepository } from './repositories/store.repository.js';
@@ -287,14 +287,14 @@ export function runMigrations(targetDb) {
   // Previously this unconditionally created a customer with a real name, phone number and
   // email, and flagged the phone as verified — shipping someone's PII (and a pre-authorised
   // OTP login identity) into every merchant deployment.
-  if (process.env.YOUPI_SEED_DEMO_CUSTOMER === 'true') {
+  if (process.env.HPG_SEED_DEMO_CUSTOMER === 'true') {
     const customerRepo = new CustomerRepository(db);
     const demoMobile = '9000000000';
     if (!customerRepo.findByMobile(demoMobile)) {
       customerRepo.create({
         id: '00000000-0000-0000-0000-000000000002',
         name: 'Demo Customer',
-        email: 'demo-customer@youpi.local',
+        email: 'demo-customer@HPG.local',
         mobileNumber: demoMobile,
         isPhoneVerified: false
       });

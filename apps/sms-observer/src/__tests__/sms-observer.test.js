@@ -1,11 +1,11 @@
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { Database } from '@youpi/db';
+import { Database } from '@HPG/db';
 import { startServer as startPaymentApi } from '../../../payment-api/src/index.js';
 import { startSmsObserver } from '../index.js';
 import { BankSmsParser } from '../sms-parser.js';
-import { PaymentStatus } from '@youpi/common';
+import { PaymentStatus } from '@HPG/common';
 import { TEST_OBSERVER_TOKEN } from '../../../../scripts/test-support.js';
 
 describe('Google Messages / SMS Payment Observer Integration Tests', () => {

@@ -1,12 +1,12 @@
-import { PaymentStatus, ObservationAttributionStatus, TicketStatus, SenderType, isTerminalStatus, findSessionByReferenceCode } from '@youpi/common';
+import { PaymentStatus, ObservationAttributionStatus, TicketStatus, SenderType, isTerminalStatus, findSessionByReferenceCode } from '@HPG/common';
 
 export class AttributionEngine {
   /**
    * @param {{
-   *   sessionRepo: import('@youpi/db').PaymentSessionRepository,
-   *   obsRepo: import('@youpi/db').ObservationRepository,
-   *   ticketRepo?: import('@youpi/db').SupportTicketRepository,
-   *   auditRepo?: import('@youpi/db').AuditLogRepository,
+   *   sessionRepo: import('@HPG/db').PaymentSessionRepository,
+   *   obsRepo: import('@HPG/db').ObservationRepository,
+   *   ticketRepo?: import('@HPG/db').SupportTicketRepository,
+   *   auditRepo?: import('@HPG/db').AuditLogRepository,
    *   verificationPolicy?: string,
    *   eventEmitter?: { emit: (event: string, payload: any) => void }
    * }} options
@@ -17,7 +17,7 @@ export class AttributionEngine {
     this.ticketRepo = options.ticketRepo;
     this.auditRepo = options.auditRepo;
     this.eventEmitter = options.eventEmitter || { emit: () => {} };
-    this.verificationPolicy = options.verificationPolicy || process.env.YOUPI_VERIFICATION_POLICY || 'STANDARD';
+    this.verificationPolicy = options.verificationPolicy || process.env.HPG_VERIFICATION_POLICY || 'STANDARD';
     const isTestExecution = process.env.NODE_ENV === 'test' ||
       Boolean(process.env.NODE_TEST_CONTEXT) ||
       (process.execArgv && process.execArgv.some(a => a.includes('test'))) ||

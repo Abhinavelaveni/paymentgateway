@@ -1,12 +1,12 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { YoupiMcpServer } from '../index.js';
+import { HPGMcpServer } from '../index.js';
 import { verifyWebhookSignature, generateBankSmsText } from '../tools.js';
 
 describe('HPG MCP Server', () => {
   test('initializes with protocolVersion and serverInfo', async () => {
-    const server = new YoupiMcpServer();
+    const server = new HPGMcpServer();
     const res = await server.handleRequest({
       jsonrpc: '2.0',
       id: 1,
@@ -14,12 +14,12 @@ describe('HPG MCP Server', () => {
     });
 
     assert.equal(res.id, 1);
-    assert.equal(res.result.serverInfo.name, 'youpi-mcp-server');
+    assert.equal(res.result.serverInfo.name, 'HPG-mcp-server');
     assert.ok(res.result.capabilities.tools);
   });
 
   test('lists registered MCP tools', async () => {
-    const server = new YoupiMcpServer();
+    const server = new HPGMcpServer();
     const res = await server.handleRequest({
       jsonrpc: '2.0',
       id: 2,
@@ -28,9 +28,9 @@ describe('HPG MCP Server', () => {
 
     assert.equal(res.id, 2);
     const toolNames = res.result.tools.map((t) => t.name);
-    assert.ok(toolNames.includes('youpi_check_gateway_health'));
-    assert.ok(toolNames.includes('youpi_verify_webhook'));
-    assert.ok(toolNames.includes('youpi_simulate_bank_notification'));
+    assert.ok(toolNames.includes('HPG_check_gateway_health'));
+    assert.ok(toolNames.includes('HPG_verify_webhook'));
+    assert.ok(toolNames.includes('HPG_simulate_bank_notification'));
   });
 
   test('verifies valid HMAC webhook signature', async () => {
@@ -103,13 +103,13 @@ describe('HPG MCP Server', () => {
   });
 
   test('generates realistic bank SMS text and simulated webhook payload', async () => {
-    const server = new YoupiMcpServer();
+    const server = new HPGMcpServer();
     const res = await server.handleRequest({
       jsonrpc: '2.0',
       id: 3,
       method: 'tools/call',
       params: {
-        name: 'youpi_simulate_bank_notification',
+        name: 'HPG_simulate_bank_notification',
         arguments: {
           bank: 'HDFC',
           amount: 499.00,
@@ -127,14 +127,14 @@ describe('HPG MCP Server', () => {
     assert.equal(parsed.simulatedWebhookPayload.sender, 'VK-HDFCBK');
   });
 
-  test('executes youpi_check_gateway_health tool and returns services status matrix', async () => {
-    const server = new YoupiMcpServer();
+  test('executes HPG_check_gateway_health tool and returns services status matrix', async () => {
+    const server = new HPGMcpServer();
     const res = await server.handleRequest({
       jsonrpc: '2.0',
       id: 4,
       method: 'tools/call',
       params: {
-        name: 'youpi_check_gateway_health',
+        name: 'HPG_check_gateway_health',
         arguments: { host: '127.0.0.1' }
       }
     });
@@ -149,7 +149,7 @@ describe('HPG MCP Server', () => {
   });
 
   test('returns error for unknown tool call', async () => {
-    const server = new YoupiMcpServer();
+    const server = new HPGMcpServer();
     const res = await server.handleRequest({
       jsonrpc: '2.0',
       id: 4,

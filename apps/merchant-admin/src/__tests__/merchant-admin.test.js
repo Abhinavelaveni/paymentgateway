@@ -1,8 +1,8 @@
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { Database } from '@youpi/db';
-import { getAdminToken } from '@youpi/common';
+import { Database } from '@HPG/db';
+import { getAdminToken } from '@HPG/common';
 import { startAdminServer } from '../index.js';
 
 describe('Merchant Admin Integration Tests', () => {

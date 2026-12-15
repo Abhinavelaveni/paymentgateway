@@ -178,7 +178,7 @@ function Webhooks({ merchant, reload }: { merchant: Record<string, any> | null; 
   const [rotated, setRotated] = useState<{ key?: string; secret?: string }>({});
 
   async function rotate(kind: "merchant-key" | "webhook-secret") {
-    const msg = kind === "merchant-key" ? "Generate a new secret Merchant API key (X-Merchant-Key)? Backend scripts using the old key must be updated." : "Rotate the webhook HMAC signing secret? Update YOUPI_WEBHOOK_SECRET on your backend.";
+    const msg = kind === "merchant-key" ? "Generate a new secret Merchant API key (X-Merchant-Key)? Backend scripts using the old key must be updated." : "Rotate the webhook HMAC signing secret? Update HPG_WEBHOOK_SECRET on your backend.";
     if (!window.confirm(msg)) return;
     const r = await admin.send<{ merchantKey?: string; webhookSecret?: string; error?: string }>("POST", `/api/v1/admin/${kind}/rotate`, { merchantId: merchant?.merchantId });
     if (r.ok) {

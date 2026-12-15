@@ -2,13 +2,13 @@
 export const UNIQUE_PAISE_MAX_DISCOUNT = 99;
 
 /**
- * Unique-paise mode (opt-in, YOUPI_UNIQUE_PAISE=true): the first live order at an amount pays the
+ * Unique-paise mode (opt-in, HPG_UNIQUE_PAISE=true): the first live order at an amount pays the
  * exact price; a clashing one pays 1..99 paise less, so an alert can be matched on amount alone and
  * many customers can pay at once. Off by default, which keeps the one-live-payment-per-UPI-ID
  * queue. Read at call time so tests and restarts pick up the setting.
  */
 export function isUniquePaiseEnabled() {
-  return String(process.env.YOUPI_UNIQUE_PAISE || '').trim().toLowerCase() === 'true';
+  return String(process.env.HPG_UNIQUE_PAISE || '').trim().toLowerCase() === 'true';
 }
 
 /**

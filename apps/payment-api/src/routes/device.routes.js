@@ -5,7 +5,7 @@ import {
   verifyDeviceSignature,
   createDeviceChallenge,
   consumeDeviceChallenge
-} from '@youpi/core';
+} from '@HPG/core';
 
 /**
  * Resolves a verified customer ID strictly from a valid customer session token.
@@ -28,10 +28,10 @@ function resolveAuthenticatedCustomerId(req, body, ctx) {
  * Registers device identity and cryptographic binding routes.
  * @param {HttpServer} server
  * @param {{
- *   deviceRepo: import('@youpi/db').DeviceRepository,
- *   customerRepo: import('@youpi/db').CustomerRepository,
- *   customerSessionRepo?: import('@youpi/db').CustomerSessionRepository,
- *   auditRepo?: import('@youpi/db').AuditLogRepository
+ *   deviceRepo: import('@HPG/db').DeviceRepository,
+ *   customerRepo: import('@HPG/db').CustomerRepository,
+ *   customerSessionRepo?: import('@HPG/db').CustomerSessionRepository,
+ *   auditRepo?: import('@HPG/db').AuditLogRepository
  * }} ctx
  */
 export function registerDeviceRoutes(server, ctx) {

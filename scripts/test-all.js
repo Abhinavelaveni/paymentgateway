@@ -14,7 +14,7 @@ const testFiles = [
   'packages/core/src/__tests__/queue-timing.test.js',
   'packages/core/src/__tests__/webhook-engine.test.js',
   'packages/merchant-sdk/src/__tests__/merchant-sdk.test.js',
-  'packages/merchant-sdk/src/__tests__/youpi-universal-integration.test.js',
+  'packages/merchant-sdk/src/__tests__/HPG-universal-integration.test.js',
   'apps/checkout-portal/src/__tests__/checkout-portal.test.js',
   'apps/coin-wallet-store/src/__tests__/coin-wallet-store.test.js',
   'apps/payment-api/src/__tests__/merchant-user-lifecycle.test.js',
@@ -65,12 +65,12 @@ for (let i = 0; i < testFiles.length; i++) {
     stdio: 'pipe',
     env: {
       ...process.env,
-      YOUPI_MODE: 'localhost',
+      HPG_MODE: 'localhost',
       NODE_ENV: 'test',
       // Tests expect the default queue mode whatever the local .env says; unique-paise tests switch it on themselves.
-      YOUPI_UNIQUE_PAISE: 'false',
+      HPG_UNIQUE_PAISE: 'false',
       SKIP_FLAKY_TEST_4_1: process.env.SKIP_FLAKY_TEST_4_1 || '',
-      YOUPI_ALLOW_PRIVATE_WEBHOOKS: 'true'
+      HPG_ALLOW_PRIVATE_WEBHOOKS: 'true'
     },
     encoding: 'utf8'
   });

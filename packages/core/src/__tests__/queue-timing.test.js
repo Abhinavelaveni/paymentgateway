@@ -6,15 +6,15 @@ import {
   PaymentSessionRepository,
   ReceivingAccountRepository,
   AuditLogRepository
-} from '@youpi/db';
+} from '@HPG/db';
 import {
   QueueEngine,
   TimingEngine,
   RecoveryEngine
 } from '../index.js';
-import { PaymentStatus } from '@youpi/common';
+import { PaymentStatus } from '@HPG/common';
 
-describe('@youpi/core Queue & Timing Engine Tests', () => {
+describe('@HPG/core Queue & Timing Engine Tests', () => {
   let db;
   let sessionRepo;
   let accountRepo;

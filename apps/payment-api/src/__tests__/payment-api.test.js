@@ -2,9 +2,9 @@ import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import net from 'node:net';
-import { Database, MerchantRepository } from '@youpi/db';
+import { Database, MerchantRepository } from '@HPG/db';
 import { startServer } from '../index.js';
-import { PaymentStatus, ObserverSource, verifyHmac } from '@youpi/common';
+import { PaymentStatus, ObserverSource, verifyHmac } from '@HPG/common';
 import { authHeadersFor, merchantHeaders } from '../../../../scripts/test-support.js';
 
 /** A port that is free right now, for a server that is started just for one test. */
@@ -1105,7 +1105,7 @@ describe('Payment API End-to-End HTTP Integration Tests', () => {
       assert.ok(switchAfterCancel.body.error.includes('Cannot switch payment method for session'));
     });
 
-    test('Merchant API Key rotation, inspection, and flexible data-youpi-key / X-Merchant-Id resolution (Issue #89)', async () => {
+    test('Merchant API Key rotation, inspection, and flexible data-HPG-key / X-Merchant-Id resolution (Issue #89)', async () => {
       // 1. Inspect merchant settings via admin API
       const settingsBefore = await request('/api/v1/admin/merchant-settings');
       assert.equal(settingsBefore.status, 200);
@@ -1142,7 +1142,7 @@ describe('Payment API End-to-End HTTP Integration Tests', () => {
       });
       assert.equal(payWithKeyHeader.status, 201);
 
-      // 5. Create payment when developer passes mk_live_... directly in data-youpi-key (sent as X-Merchant-Id by youpi.js)
+      // 5. Create payment when developer passes mk_live_... directly in data-HPG-key (sent as X-Merchant-Id by HPG.js)
       const payWithKeyAsId = await request('/api/v1/payments', {
         method: 'POST',
         headers: {
@@ -1155,7 +1155,7 @@ describe('Payment API End-to-End HTTP Integration Tests', () => {
       });
       assert.equal(payWithKeyAsId.status, 201);
 
-      // 6. Create payment when developer leaves documentation placeholder YOUR_MERCHANT_KEY in data-youpi-key
+      // 6. Create payment when developer leaves documentation placeholder YOUR_MERCHANT_KEY in data-HPG-key
       const payWithPlaceholder = await request('/api/v1/payments', {
         method: 'POST',
         headers: {

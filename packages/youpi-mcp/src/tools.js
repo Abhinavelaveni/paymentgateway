@@ -1,9 +1,9 @@
 import http from 'node:http';
-import { verifyHmac } from '@youpi/common';
+import { verifyHmac } from '@HPG/common';
 
 export const TOOLS_DEFINITIONS = [
   {
-    name: 'youpi_check_gateway_health',
+    name: 'HPG_check_gateway_health',
     description: 'Check the health and operational status of all local HPG services (Payment Core API, Checkout Portal, Observers).',
     inputSchema: {
       type: 'object',
@@ -18,7 +18,7 @@ export const TOOLS_DEFINITIONS = [
     }
   },
   {
-    name: 'youpi_verify_webhook',
+    name: 'HPG_verify_webhook',
     description: 'Verify HMAC-SHA256 signature for an HPG webhook delivery payload.',
     inputSchema: {
       type: 'object',
@@ -49,7 +49,7 @@ export const TOOLS_DEFINITIONS = [
     }
   },
   {
-    name: 'youpi_simulate_bank_notification',
+    name: 'HPG_simulate_bank_notification',
     description: 'Format an incoming Indian bank SMS credit notification as text. This only returns the message body - it does NOT deliver anything to the observers or the gateway, so it can never mark a payment as settled.',
     inputSchema: {
       type: 'object',
@@ -116,7 +116,7 @@ export function generateBankSmsText({ bank, amount, utr, accountLastDigits = '12
   const amtFormatted = Number(amount).toFixed(2);
   switch (bank.toUpperCase()) {
     case 'HDFC':
-      return `Dear Customer, INR ${amtFormatted} credited to account **${accountLastDigits} on ${new Date().toISOString().slice(0, 10)} by UPI/${utr}/YouPI. Avl bal INR 25,000.00.`;
+      return `Dear Customer, INR ${amtFormatted} credited to account **${accountLastDigits} on ${new Date().toISOString().slice(0, 10)} by UPI/${utr}/HPG. Avl bal INR 25,000.00.`;
     case 'SBI':
       return `Your A/C ${accountLastDigits} Credited by Rs ${amtFormatted} on ${new Date().toISOString().slice(0, 10)} by UPI/Ref no ${utr} - SBI.`;
     case 'ICICI':
