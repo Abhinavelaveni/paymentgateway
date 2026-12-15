@@ -359,7 +359,32 @@ public class ApiClient {
                     Log.e(TAG, "Resend failed: " + e.getMessage());
                 }
             }
+            if (outbox().getAll().isEmpty()) {
+                retryAttempt = 0;
+            } else {
+                scheduleRetry();
+            }
         }
+    }
+
+    private static final java.util.concurrent.ScheduledExecutorService RETRY = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "hpg-outbox-retry");
+        t.setDaemon(true);
+        return t;
+    });
+    private static boolean retryPending = false;
+    private static int retryAttempt = 0;
+
+    /** A failed send retries after 2 s, 4 s, 8 s, 16 s, then every 30 s, instead of waiting for the next heartbeat. */
+    private void scheduleRetry() {
+        if (retryPending) return;
+        retryPending = true;
+        long delayMs = Math.min(2000L << Math.min(retryAttempt, 4), 30000L);
+        retryAttempt++;
+        RETRY.schedule(() -> {
+            synchronized (OUTBOX_PREFS_NAME) { retryPending = false; }
+            flushOutbox();
+        }, delayMs, java.util.concurrent.TimeUnit.MILLISECONDS);
     }
 
     public boolean unpair() {
@@ -401,6 +426,23 @@ public class ApiClient {
     private String postJson(String urlString, String jsonBody, String deviceId, String timestamp, String signature, String authorization) {
         HttpURLConnection conn = null;
         lastError = "";
+        // Alerts and heartbeats ride the live socket when it is up; HTTP below is the fallback.
+        String base = getBaseUrl();
+        if (deviceId != null && urlString.startsWith(base) && HpgSocket.ROUTES.contains(urlString.substring(base.length()))) {
+            java.util.Map<String, String> headers = new java.util.HashMap<>();
+            headers.put("x-device-id", deviceId);
+            String token = getSecret("device_token");
+            if (authorization == null && token != null) authorization = "Bearer " + token;
+            if (authorization != null) headers.put("authorization", authorization);
+            if (timestamp != null) headers.put("x-timestamp", timestamp);
+            if (signature != null) headers.put("x-signature", signature);
+            HpgSocket.Reply reply = HpgSocket.get().request(base, urlString.substring(base.length()), headers, jsonBody, 8000);
+            if (reply != null) {
+                if (reply.status >= 200 && reply.status < 300) return reply.body;
+                lastError = "HTTP " + reply.status + (reply.body.isEmpty() ? "" : " " + (reply.body.length() > 120 ? reply.body.substring(0, 120) : reply.body));
+                return null;
+            }
+        }
         try {
             URL url = new URL(urlString);
             conn = (HttpURLConnection) url.openConnection();

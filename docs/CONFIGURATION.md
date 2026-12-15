@@ -27,6 +27,7 @@
 | `HPG_WEB_DEV` | `false` | Run `next dev` instead of a production build for the Next.js app |
 | `HPG_DEFAULT_MERCHANT_ID` | `00000000-0000-0000-0000-000000000001` | `x-merchant-id` the Next.js `/api` proxy adds when the browser sends none |
 | `PAYMENT_PROCESSING_WINDOW_MS` | `30000` | Duration of verification slot (30 seconds = 30,000ms) |
+| `PAYMENT_QUEUE_TIMEOUT_MS` | `600000` | How long a payment may wait in the UPI queue before it expires (10 minutes) |
 | `LATE_OBSERVATION_WINDOW_MS` | `1800000` | Safety window for matching late observations (30 minutes) |
 | `ANDROID_ENROLLMENT_SECRET` | auto-generated | Secret used to authorize device QR pairing. If unset, a random value is created in `data/.secrets/android_enrollment_secret` |
 | `ADMIN_API_TOKEN` | auto-generated | Bearer token required by `/api/v1/admin/*` (the Merchant Admin page asks for it once per tab). If unset, a random value is created in `data/.secrets/admin_api_token` |

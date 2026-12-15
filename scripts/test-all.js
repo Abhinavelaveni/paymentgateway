@@ -31,6 +31,8 @@ const testFiles = [
   'apps/control-center/src/__tests__/control-center.test.js',
   'apps/payment-api/src/__tests__/payment-api.test.js',
   'apps/payment-api/src/__tests__/store-tenancy.test.js',
+  'apps/payment-api/src/__tests__/queue-timeout.test.js',
+  'apps/payment-api/src/__tests__/observer-websocket.test.js',
   'apps/payment-api/src/__tests__/auth-guard.test.js',
   'apps/payment-api/src/__tests__/counter-payments.test.js',
   'apps/payment-api/src/__tests__/selling-modes-and-cod.test.js',

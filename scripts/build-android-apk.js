@@ -184,8 +184,8 @@ try {
   // Kept between builds: Android only installs an update signed with the same key.
   const keystorePath = path.join(REPO_ROOT, 'data/.secrets/android-release.keystore');
   fs.mkdirSync(path.dirname(keystorePath), { recursive: true });
-  const ksPass = 'HPGpg123';
-  const alias = 'HPG_gateway';
+  const ksPass = 'youpipg123';
+  const alias = 'youpi_gateway';
 
   if (!fs.existsSync(keystorePath)) execSync(`"${KEYTOOL}" -genkeypair -v -keystore "${keystorePath}" -alias "${alias}" -keyalg RSA -keysize 2048 -validity 10000 -storepass "${ksPass}" -keypass "${ksPass}" -dname "CN=HPG Payment Gateway, OU=Merchant Payments, O=HPG, L=Mumbai, ST=MH, C=IN"`, {
     stdio: 'pipe'

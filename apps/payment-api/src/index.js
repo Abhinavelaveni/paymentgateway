@@ -85,6 +85,8 @@ export function createPaymentApp(customDb = null, options = {}) {
   };
   const activeDurationMs = parseWindowMs(process.env.PAYMENT_ACTIVE_WINDOW_MS, 300000, 'PAYMENT_ACTIVE_WINDOW_MS');
   const processingDurationMs = parseWindowMs(process.env.PAYMENT_PROCESSING_WINDOW_MS, 30000, 'PAYMENT_PROCESSING_WINDOW_MS');
+  // How long a payment may wait in line for the UPI slot before it expires (default 10 min).
+  const queueTimeoutMs = parseWindowMs(process.env.PAYMENT_QUEUE_TIMEOUT_MS, 600000, 'PAYMENT_QUEUE_TIMEOUT_MS');
 
   const queueEngine = new QueueEngine({
     sessionRepo,
@@ -310,6 +312,25 @@ export function createPaymentApp(customDb = null, options = {}) {
           merchantId: row.merchant_id
         });
         handleSlotFreedAndPromote(row.receiving_account_id);
+      }
+
+      // Sweep QUEUED sessions that waited longer than the queue timeout. They hold no slot,
+      // so nothing is promoted; the rest of the line just moves up.
+      const queueCutoffIso = new Date(Date.now() - queueTimeoutMs).toISOString();
+      const expiredQueued = db.query(`
+        SELECT id, merchant_id, order_id, receiving_account_id FROM payment_sessions
+        WHERE status = 'QUEUED' AND created_at <= ?
+      `, [queueCutoffIso]);
+
+      for (const row of expiredQueued) {
+        sessionRepo.transitionToTerminal(row.id, PaymentStatus.EXPIRED, { reason: 'QUEUE_TIMEOUT' });
+        server.broadcastSse(row.id, 'status_change', { status: PaymentStatus.EXPIRED });
+        eventEmitter.emit('PAYMENT.EXPIRED', {
+          paymentId: row.id,
+          orderId: row.order_id,
+          merchantId: row.merchant_id
+        });
+        if (row.receiving_account_id) sessionRepo.reindexQueue(row.receiving_account_id);
       }
 
       // Sweep failed PROCESSING sessions

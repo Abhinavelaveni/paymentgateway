@@ -1,5 +1,7 @@
 import http from 'node:http';
 import { URL } from 'node:url';
+import { Readable } from 'node:stream';
+import { WebSocketServer } from 'ws';
 
 /** Security headers applied to every response emitted by the gateway. */
 const BASE_SECURITY_HEADERS = Object.freeze({
@@ -7,6 +9,16 @@ const BASE_SECURITY_HEADERS = Object.freeze({
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'X-Frame-Options': 'SAMEORIGIN'
 });
+
+/** Observer routes the phone app may call over its WebSocket. Nothing else is reachable that way. */
+const OBSERVER_WS_PATH = '/api/v1/observers/ws';
+const OBSERVER_HEARTBEAT = '/api/v1/pollers/android/heartbeat';
+const OBSERVER_WS_ROUTES = new Set([
+  '/api/v1/pollers/android/events',
+  '/api/v1/observers/sms',
+  OBSERVER_HEARTBEAT
+]);
+const OBSERVER_WS_HEADERS = ['x-device-id', 'x-timestamp', 'x-signature', 'authorization', 'content-type'];
 
 /**
  * Lightweight, high-performance HTTP router and server with native SSE and CORS.
@@ -175,10 +187,80 @@ export class HttpServer {
   }
 
   /**
+   * Runs a route in-process, as if the request had arrived over HTTP, so guards, device
+   * token and HMAC checks are the same. Resolves with the status and body the route wrote.
+   */
+  dispatch(method, pathname, headers, rawBody, socket) {
+    return new Promise((resolve) => {
+      const req = Readable.from([Buffer.from(rawBody, 'utf8')]);
+      Object.assign(req, { method, url: pathname, headers, socket });
+      let status = 200;
+      let body = '';
+      let done = false;
+      const finish = () => { if (!done) { done = true; resolve({ status, body }); } };
+      const res = {
+        writeHead(code) { status = code; return res; },
+        setHeader() {},
+        write(chunk) { body += chunk; },
+        end(chunk) { if (chunk) body += chunk; finish(); },
+        on() {}
+      };
+      this.handleRequest(req, res).then(finish, finish);
+    });
+  }
+
+  /**
+   * One phone's WebSocket. Each message is {id, path, headers, body}; the reply is
+   * {id, status, body}. Delivery is immediate and the open socket is a live connection signal.
+   */
+  serveObserverSocket(ws, socket) {
+    let inFlight = 0;
+    let alive = true;
+    let lastBeat = null; // the phone's last accepted heartbeat, replayed on every pong
+    const ping = setInterval(() => {
+      if (!alive) { ws.terminate(); return; }
+      alive = false;
+      ws.ping();
+    }, 20000);
+    ping.unref?.();
+    ws.on('pong', () => {
+      alive = true;
+      // An answering socket is a live phone: keep its heartbeat fresh without waiting for the app.
+      if (lastBeat) this.dispatch('POST', OBSERVER_HEARTBEAT, lastBeat.headers, lastBeat.body, socket);
+    });
+    ws.on('error', () => {});
+    ws.on('close', () => clearInterval(ping));
+    ws.on('message', async (data) => {
+      let msg;
+      try { msg = JSON.parse(data.toString()); } catch { return; }
+      const reply = (status, body) => ws.readyState === ws.OPEN
+        && ws.send(JSON.stringify({ id: msg.id, status, body: typeof body === 'string' ? body : JSON.stringify(body) }));
+      if (typeof msg.id !== 'string' || !OBSERVER_WS_ROUTES.has(msg.path) || typeof msg.body !== 'string') {
+        reply(400, { error: 'Unsupported observer socket request.' });
+        return;
+      }
+      if (inFlight >= 8) { reply(429, { error: 'Too many requests in flight.' }); return; }
+      const headers = { 'content-type': 'application/json' };
+      for (const name of OBSERVER_WS_HEADERS) {
+        const value = msg.headers?.[name];
+        if (typeof value === 'string') headers[name] = value;
+      }
+      inFlight++;
+      try {
+        const out = await this.dispatch('POST', msg.path, headers, msg.body, socket);
+        if (msg.path === OBSERVER_HEARTBEAT && out.status === 200) lastBeat = { headers, body: msg.body };
+        reply(out.status, out.body);
+      } finally {
+        inFlight--;
+      }
+    });
+  }
+
+  /**
    * Creates native HTTP server.
    */
   createServer() {
-    const httpServer = http.createServer(async (req, res) => {
+    this.handleRequest = async (req, res) => {
       // Handle CORS preflight
       if (req.method === 'OPTIONS') {
         res.writeHead(204, {
@@ -237,9 +319,13 @@ export class HttpServer {
 
       // Not found
       HttpServer.json(res, 404, { error: `Route not found: ${method} ${pathname}` });
-    });
+    };
+    const httpServer = http.createServer(this.handleRequest);
+    const observerSockets = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024 });
     httpServer.on('upgrade', (req, socket, head) => {
-      if (this.upgradeHandler) this.upgradeHandler(req, socket, head);
+      if (new URL(req.url, 'http://localhost').pathname === OBSERVER_WS_PATH) {
+        observerSockets.handleUpgrade(req, socket, head, (ws) => this.serveObserverSocket(ws, req.socket));
+      } else if (this.upgradeHandler) this.upgradeHandler(req, socket, head);
       else socket.destroy();
     });
     return httpServer;
