@@ -46,6 +46,7 @@ const testFiles = [
   'apps/payment-api/src/__tests__/gateway-hardening-invariants.test.js',
   'apps/payment-api/src/__tests__/observer-poller.test.js',
   'apps/payment-api/src/__tests__/pairing-url.test.js',
+  'apps/payment-api/src/__tests__/admin-seed.test.js',
   'apps/web/src/lib/__tests__/web-lib.test.ts',
   'scripts/chaos-concurrency.test.js',
   'scripts/production-infrastructure.test.js'

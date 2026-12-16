@@ -220,6 +220,7 @@ export class HttpServer {
     let inFlight = 0;
     let missed = 0;
     let deviceId = null;
+    let lastHeartbeat = 0;
     // Ping every 5 s; two unanswered pings drop the socket, which takes the phone offline.
     const ping = setInterval(() => {
       if (missed >= 2) { ws.terminate(); return; }
@@ -229,8 +230,9 @@ export class HttpServer {
     ping.unref?.();
     ws.on('pong', () => {
       missed = 0;
-      // An answering socket is a live phone: keep it online between the app's own heartbeats.
-      if (deviceId) this.onObserverAlive?.(deviceId);
+      // An answering socket bridges late app heartbeats, but only for 60 s: a proxy may answer
+      // pings for a phone that is already off.
+      if (deviceId && Date.now() - lastHeartbeat <= 60_000) this.onObserverAlive?.(deviceId);
     });
     ws.on('error', () => {});
     ws.on('close', () => {
@@ -264,6 +266,7 @@ export class HttpServer {
       try {
         const out = await this.dispatch('POST', msg.path, headers, msg.body, socket);
         if (msg.path === OBSERVER_HEARTBEAT && out.status === 200) {
+          lastHeartbeat = Date.now();
           if (!deviceId && headers['x-device-id']) {
             deviceId = headers['x-device-id'];
             this.observerSockets.set(deviceId, (this.observerSockets.get(deviceId) || 0) + 1);

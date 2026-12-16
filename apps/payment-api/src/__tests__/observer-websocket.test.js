@@ -1,6 +1,8 @@
 import '../../../../scripts/test-support.js';
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { HttpServer } from '../server.js';
 import { WebSocket } from 'ws';
 import { Database } from '@HPG/db';
 import { generateHmac } from '@HPG/common';
@@ -67,6 +69,23 @@ describe('Observer WebSocket tunnel', () => {
   test('routes outside the observer allowlist are refused', async () => {
     const out = await call('/api/v1/merchant/dashboard', '{}');
     assert.equal(out.status, 400);
+  });
+
+  test('pongs alone stop counting a minute after the last app heartbeat', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+    const fake = Object.assign(new EventEmitter(), { OPEN: 1, readyState: 1, send() {}, ping() {}, terminate() {} });
+    const server = new HttpServer();
+    let alive = 0;
+    server.onObserverAlive = () => alive++;
+    server.dispatch = async () => ({ status: 200, body: '{}' });
+    server.serveObserverSocket(fake, {});
+    fake.emit('message', JSON.stringify({ id: '1', path: '/api/v1/pollers/android/heartbeat', headers: { 'x-device-id': 'd' }, body: '{}' }));
+    await new Promise((r) => setImmediate(r));
+    fake.emit('pong');
+    t.mock.timers.tick(61_000);
+    fake.emit('pong');
+    assert.equal(alive, 1);
+    fake.emit('close');
   });
 
   test('closing the socket takes the phone offline at once', async () => {

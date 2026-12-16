@@ -36,6 +36,11 @@ services:
       # Admin dashboard token (enter it when /admin asks). Read it from the Render dashboard.
       - key: ADMIN_API_TOKEN
         generateValue: true
+      # Admin email/password created on boot (password: 10+ characters). Set in the Render dashboard.
+      - key: INITIAL_ADMIN_EMAIL
+        sync: false
+      - key: INITIAL_ADMIN_PASSWORD
+        sync: false
       # Payment behaviour
       - key: HPG_UNIQUE_PAISE
         value: "true"

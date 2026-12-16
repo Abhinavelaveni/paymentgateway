@@ -81,6 +81,15 @@ function resolveSellingModeAndMethods(body, currentBranding = {}) {
  */
 export function registerAdminRoutes(server, ctx) {
   const adminLogin = () => ctx.db.queryOne('SELECT email, password_hash FROM admin_credentials WHERE id = 1');
+  // First boot only: never overwrites a login changed in the dashboard.
+  const seedEmail = String(process.env.INITIAL_ADMIN_EMAIL || '').trim().toLowerCase();
+  const seedPassword = process.env.INITIAL_ADMIN_PASSWORD || '';
+  if (isValidEmail(seedEmail) && seedPassword.length >= 10) {
+    ctx.db.execute(
+      'INSERT INTO admin_credentials (id, email, password_hash, updated_at) VALUES (1, ?, ?, ?) ON CONFLICT (id) DO NOTHING',
+      [seedEmail, hashPassword(seedPassword), new Date().toISOString()]
+    );
+  }
   const failedLogins = new Map();
 
   server.post('/api/v1/admin/login', async (req, res) => {
