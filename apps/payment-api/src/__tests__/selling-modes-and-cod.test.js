@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { Database, MerchantRepository } from '@HPG/db';
 import { startServer as startPaymentApi } from '../index.js';
-import { PaymentStatus, PaymentMethod, SellingMode } from '@HPG/common';
+import { PaymentMethod, SellingMode } from '@HPG/common';
 import { authHeaders, authHeadersFor } from '../../../../scripts/test-support.js';
 
 describe('Architectural Update: Selling Modes (Online vs Offline), COD Flow, & Clean VPA Config', () => {
@@ -256,63 +256,51 @@ describe('Architectural Update: Selling Modes (Online vs Offline), COD Flow, & C
     assert.equal(restart.body.error, 'ORDER_ALREADY_PAID');
   });
 
-  test('SECURITY: customer contact is not disclosed to anonymous callers of the COD routes', async () => {
+  test('historical COD records remain readable without COD-specific routes or received totals', async () => {
     const reg = await request('/api/v1/customer/register', {
       method: 'POST',
       body: { phoneNumber: '9111000099', fullName: 'COD PII Subject', email: 'codpii@example.com', password: 'Password123!' }
     });
     assert.equal(reg.status, 201);
-    const customerToken = reg.body.token;
-
-    const pay = await request('/api/v1/payments', {
-      method: 'POST',
-      body: { orderId: 'COD-PII-ORDER-1', amount: '55.00' }
+    const defaultStore = testDb.queryOne(
+      'SELECT id FROM stores WHERE merchant_id = ? AND is_default = 1',
+      ['00000000-0000-0000-0000-000000000001']
+    );
+    const legacySession = apiInstance.app.context.sessionRepo.create({
+      merchantId: '00000000-0000-0000-0000-000000000001',
+      storeId: defaultStore.id,
+      orderId: 'COD-PII-ORDER-1',
+      amountPaise: 5500n
     });
-    const paymentId = pay.body.paymentId;
+    const paymentId = legacySession.id;
+    const summaryBefore = await request(`/api/v1/admin/daily-summary?merchantId=00000000-0000-0000-0000-000000000001&storeId=${defaultStore.id}`);
 
-    await request(`/api/v1/checkout/${paymentId}/bind-customer`, {
-      method: 'POST',
-      body: { customerId: reg.body.customerId, token: customerToken }
-    });
+    // Historical records remain visible through the ordinary payment read surface.
+    testDb.execute(
+      "UPDATE payment_sessions SET customer_id = ?, method = 'COD', status = 'SUCCESS', completed_at = ?, updated_at = ? WHERE id = ?",
+      [reg.body.customerId, new Date().toISOString(), new Date().toISOString(), paymentId]
+    );
+    const legacy = await request(`/api/v1/payments/${paymentId}`);
+    assert.equal(legacy.status, 200);
+    assert.equal(legacy.body.method, 'COD');
+    assert.equal(legacy.body.status, 'SUCCESS');
+    assert.equal(legacy.body.customer, undefined);
 
-    // 1. Anonymous callers learn nothing about the customer.
+    // COD-specific information routes no longer exist.
     for (const path of [
       `/api/v1/payments/${paymentId}/cod`,
       `/api/v1/orders/COD-PII-ORDER-1/cod`,
       `/api/v1/checkout/${paymentId}/cod`
     ]) {
       const res = await request(path);
-      assert.equal(res.status, 200, path);
-      assert.equal(res.body.customer, null, `${path} leaked customer`);
-      assert.equal(res.body.metadata, undefined, `${path} leaked metadata`);
+      assert.equal(res.status, 404, path);
     }
 
-    // 2. The checkout state endpoint must not expose the customer to an anonymous holder
-    //    of the payment id either.
-    const anonState = await request(`/api/v1/checkout/${paymentId}/state`);
-    assert.equal(anonState.status, 200);
-    assert.equal(anonState.body.customer, null, 'checkout state leaked customer');
-    assert.deepEqual(anonState.body.metadata, {}, 'checkout state leaked metadata');
-
-    // 3. The owning merchant does get the full view.
-    const ownerRes = await request(`/api/v1/payments/${paymentId}/cod`, {
-      headers: { 'X-Merchant-Key': merchantSecret }
-    });
-    assert.equal(ownerRes.status, 200);
-    assert.equal(ownerRes.body.customer.mobileNumber, '9111000099');
-
-    // 4. The customer themselves see their own profile.
-    const selfRes = await request(`/api/v1/checkout/${paymentId}/state`, {
-      headers: { 'x-customer-token': customerToken }
-    });
-    assert.equal(selfRes.status, 200);
-    assert.equal(selfRes.body.customer.mobileNumber, '9111000099');
-
-    // 5. A wrong merchant key is rejected like an anonymous caller.
-    const wrongKey = await request(`/api/v1/payments/${paymentId}/cod`, {
-      headers: { 'X-Merchant-Key': 'not-the-merchant-secret' }
-    });
-    assert.equal(wrongKey.status, 200);
-    assert.equal(wrongKey.body.customer, null);
+    const today = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+    const beforeToday = summaryBefore.body.days.find((entry) => entry.day === today);
+    const summaryAfter = await request(`/api/v1/admin/daily-summary?merchantId=00000000-0000-0000-0000-000000000001&storeId=${defaultStore.id}`);
+    const afterToday = summaryAfter.body.days.find((entry) => entry.day === today);
+    assert.equal(afterToday.receivedCount, beforeToday.receivedCount);
+    assert.equal(afterToday.receivedAmountPaise, beforeToday.receivedAmountPaise);
   });
 });

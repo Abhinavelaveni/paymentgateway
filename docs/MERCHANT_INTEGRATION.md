@@ -9,12 +9,12 @@ Public outcomes:
 - `OBSERVED_SUCCESS`: A bank alert was attributed to this UPI session. Not statement-reconciled.
 - `RECONCILED`: A downloaded statement line matched this UPI session. This is not sent for an observer alert alone.
 - `MANUAL_REVIEW`: More than one session could explain the alert, or the payment was flagged. Do not fulfill.
-- `SUCCESS`: Cash on delivery or a counter payment was placed. This is not a UPI bank settlement (`settlementState: NOT_BANK_SETTLEMENT`).
+- `SUCCESS`: A counter order was placed. This is not a UPI bank settlement (`settlementState: NOT_BANK_SETTLEMENT`).
 - `FAILED`: Verification window elapsed with no matching observation.
 - `EXPIRED`: Payment window elapsed.
 - `CANCELLED`: Customer cancelled checkout.
 
-Breaking change: UPI observer webhooks now send `X-Gateway-Event: OBSERVED_SUCCESS` and `event: "OBSERVED_SUCCESS"`. Older integrations that treated UPI `SUCCESS` as paid must switch. `SUCCESS` remains the COD and counter event.
+Breaking change: UPI observer webhooks now send `X-Gateway-Event: OBSERVED_SUCCESS` and `event: "OBSERVED_SUCCESS"`. Older integrations that treated UPI `SUCCESS` as paid must switch. New Cash on Delivery orders are not supported. Historical COD records remain readable but are never counted as money received.
 
 Each merchant may own multiple stores. Existing integrations may omit `storeId` and
 continue using the merchant's default store. Server-side integrations can set `storeId`
@@ -27,7 +27,7 @@ The merchant portal provides `GET /api/v1/merchant/stores`,
 bearer session and enforce store membership.
 
 The dashboard also returns `summary` (money received today, last 7 days, this month and all
-time in IST, excluding cash on delivery, plus counts of pending and manual-review payments).
+time in IST, excluding historical COD records, plus counts of pending and manual-review payments).
 The three list endpoints accept `from` and `to` (`YYYY-MM-DD`, IST, by creation date) and
 include the observed bank reference (`utr`) and payer UPI ID (`payerVpa`) when known.
 
@@ -103,7 +103,7 @@ app.post('/api/payment/webhook', express.raw({ type: 'application/json' }), (req
         // Hold the order. Do not fulfill.
         break;
       case 'SUCCESS':
-        // COD or counter order placed. Check event.method before treating it as paid.
+        // Counter order placed. Do not treat this event as money received.
         break;
       case 'FAILED':
         // Mark order as failed, notify customer to retry
@@ -158,9 +158,17 @@ If integrating from Python, Go, PHP, or Java:
 - Compute `expectedSig = HMAC-SHA256(merchant.webhookSecret, rawBodyString)`.
 - Compare against header `X-Gateway-Signature` (strip `sha256=` prefix) using a constant-time comparison function to prevent timing attacks.
 
-## Payment screenshots
+## Payment screenshots and review
 
-After paying, the payer can upload a screenshot (`POST /api/v1/checkout/:id/screenshot`, `{ "image": "data:image/jpeg;base64,..." }`). Store users view it with `GET /api/v1/merchant/payments/:id/screenshot`. A screenshot never confirms a payment by itself. If no bank alert matches in time, a payment with a screenshot becomes `MANUAL_REVIEW` instead of `FAILED`, and a store user decides with `POST /api/v1/merchant/payments/:id/review` (`{ "decision": "APPROVE" | "REJECT" }`): approve sends the `RECONCILED` webhook, reject sends `FAILED`. Check your bank before approving. Images are kept in the database until the payment session is deleted.
+After paying, the payer can upload a screenshot (`POST /api/v1/checkout/:id/screenshot`, `{ "image": "data:image/jpeg;base64,..." }`). Store users view it with `GET /api/v1/merchant/payments/:id/screenshot`. A screenshot never confirms a payment by itself. A store user may record an approval or rejection with `POST /api/v1/merchant/payments/:id/review` (`{ "decision": "APPROVE" | "REJECT" }`). This records an audit decision only: it never changes payment status or emits a payment-success webhook. Confirm payment only from the server-side verification engine. Images are kept in the database until the payment session is deleted.
+
+## Merchant roles, summaries, and webhook delivery
+
+Merchant sign-in uses an Owner or Member account. Owners can manage only their merchant's stores, UPI IDs, wallet QR, integrations, team access, phones, payment review, reports, support tickets, audit log, and plan usage. Members can use only assigned stores to create and view payments, review screenshots, export transactions, view daily summaries and phone status, and change their own password. Server-side authorization applies to every merchant endpoint. New or reset merchant-user passwords are entered by the administrator or Owner and must be at least 10 characters; no first-login password change is required.
+
+`GET /api/v1/merchant/daily-summary?storeId=<id>` returns 30 days of per-day counts and integer-paise totals for received payments and payments needing review, grouped by IST day. Download the same report as CSV from `GET /api/v1/merchant/daily-summary.csv?storeId=<id>`.
+
+Owners can inspect `GET /api/v1/merchant/webhook-deliveries` and manually resend a stored event with `POST /api/v1/merchant/webhook-deliveries/<deliveryId>/resend`. Resends use the stored raw payload and HMAC signature and do not change payment status. Resends are rate-limited and audited with the acting user. The log does not expose secrets, signatures, or payloads. Super Admins use the corresponding `/api/v1/admin/webhook-deliveries` endpoints and can view all merchants.
 
 ## Wallet QR
 

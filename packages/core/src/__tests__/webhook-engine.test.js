@@ -39,6 +39,7 @@ describe('Webhook Engine Integration Tests', () => {
       req.on('end', () => {
         receivedWebhooks.push({
           headers: req.headers,
+          rawBody: body,
           body: JSON.parse(body || '{}')
         });
 
@@ -298,6 +299,7 @@ describe('Webhook Engine Integration Tests', () => {
     let firstAttemptSeenResolve;
     const firstAttemptSeen = new Promise(resolve => { firstAttemptSeenResolve = resolve; });
     const deliveredPayloads = [];
+    let restartedDb;
 
     const hangServer = http.createServer((req, res) => {
       let body = '';
@@ -373,7 +375,7 @@ describe('Webhook Engine Integration Tests', () => {
       await new Promise(resolve => child.once('exit', resolve));
 
       // Now open the SQLite DB in the parent (simulating API restart)
-      const restartedDb = new Database({ dbPath });
+      restartedDb = new Database({ dbPath });
       const restartedMerchantRepo = new MerchantRepository(restartedDb);
       const restartedWebhookEngine = new WebhookEngine({
         db: restartedDb,
@@ -387,7 +389,7 @@ describe('Webhook Engine Integration Tests', () => {
       );
       assert.ok(preRow, 'webhook_deliveries row must exist even when process crashed mid-first-delivery');
       assert.equal(preRow.is_successful, 0);
-      assert.equal(preRow.attempt_count, 0);
+      assert.equal(preRow.attempt_count, 1);
 
       // Run startup recovery to reset in-flight leases and backfill any missing rows
       const recovered = restartedWebhookEngine.recoverMissingDeliveries({ resetInFlight: true });
@@ -407,10 +409,10 @@ describe('Webhook Engine Integration Tests', () => {
       assert.equal(postRow.is_successful, 1);
       assert.equal(postRow.response_status, 200);
 
-      restartedDb.close();
     } finally {
+      if (restartedDb) restartedDb.close();
       await new Promise(cb => hangServer.close(cb));
-      fs.rmSync(tmpDir, { recursive: true, force: true });
+      fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
   });
 
@@ -509,5 +511,95 @@ describe('Webhook Engine Integration Tests', () => {
     await webhookEngine.dispatch('SUCCESS', sessionMissing);
     assert.equal(receivedWebhooks.length, 1);
     assert.ok(receivedWebhooks[0].body.utr === '' || receivedWebhooks[0].body.utr === null);
+  });
+
+  test('manual resend uses the exact stored payload, records the actor, rate-limits, and leaves payment state unchanged', async () => {
+    const secret = 'manual_resend_secret_123456789';
+    const merchant = merchantRepo.create({
+      businessName: 'Manual Resend Store',
+      slug: 'manual-resend-store',
+      contactEmail: 'resend@example.com',
+      contactPhone: '9876543210',
+      webhookUrl: `http://localhost:${receiverPort}/manual-resend`,
+      webhookSecret: secret
+    });
+    const session = sessionRepo.create({
+      merchantId: merchant.id,
+      orderId: 'MANUAL-RESEND-001',
+      amountPaise: 12345n
+    });
+    const initial = await webhookEngine.dispatch('SUCCESS', session);
+    assert.equal(initial.delivered, true);
+    const delivery = db.queryOne('SELECT * FROM webhook_deliveries WHERE id = ?', [initial.deliveryId]);
+    const storedPayload = delivery.payload;
+    db.execute("UPDATE payment_sessions SET status = 'MANUAL_REVIEW' WHERE id = ?", [session.id]);
+    receivedWebhooks = [];
+
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const result = await webhookEngine.resend(delivery.id, { type: 'MERCHANT_USER', id: 'owner-resend-1' });
+      assert.equal(result.delivered, true);
+      assert.equal(receivedWebhooks.at(-1).rawBody, storedPayload);
+      const signature = receivedWebhooks.at(-1).headers['x-gateway-signature'].replace('sha256=', '');
+      assert.equal(verifyHmac(receivedWebhooks.at(-1).rawBody, secret, signature), true);
+    }
+
+    const limited = await webhookEngine.resend(delivery.id, { type: 'MERCHANT_USER', id: 'owner-resend-1' });
+    assert.equal(limited.rateLimited, true);
+    const attemptRows = db.query(
+      "SELECT actor_type, actor_id, attempt_type FROM webhook_delivery_attempts WHERE delivery_id = ? AND attempt_type = 'MANUAL'",
+      [delivery.id]
+    );
+    assert.equal(attemptRows.length, 3);
+    assert.ok(attemptRows.every((row) => row.actor_type === 'MERCHANT_USER' && row.actor_id === 'owner-resend-1'));
+    assert.equal(sessionRepo.findById(session.id).status, 'MANUAL_REVIEW');
+
+    const listed = webhookEngine.listDeliveries({ merchantId: merchant.id }).find((row) => row.deliveryId === delivery.id);
+    assert.equal(listed.merchantId, merchant.id);
+    assert.equal(listed.explanation, 'Waiting for review');
+    assert.equal('payload' in listed, false);
+    assert.equal('webhookSecret' in listed, false);
+    assert.equal('signature' in listed, false);
+  });
+
+  test('delivery log explains unconfirmed payments, missing webhook URLs, and failed deliveries', async () => {
+    const unconfigured = merchantRepo.create({
+      businessName: 'No Webhook Store',
+      slug: 'no-webhook-store',
+      contactEmail: 'no-webhook@example.com',
+      contactPhone: '9876543210'
+    });
+    const unconfiguredSession = sessionRepo.create({
+      merchantId: unconfigured.id,
+      orderId: 'NO-WEBHOOK-UNCONFIRMED',
+      amountPaise: 10000n
+    });
+    let row = webhookEngine.listDeliveries({ merchantId: unconfigured.id })[0];
+    assert.equal(row.paymentId, unconfiguredSession.id);
+    assert.equal(row.explanation, 'Payment not confirmed yet');
+
+    db.execute("UPDATE payment_sessions SET status = 'SUCCESS' WHERE id = ?", [unconfiguredSession.id]);
+    row = webhookEngine.listDeliveries({ merchantId: unconfigured.id })[0];
+    assert.equal(row.explanation, 'No webhook URL set');
+
+    const configured = merchantRepo.create({
+      businessName: 'Failed Webhook Store',
+      slug: 'failed-webhook-store',
+      contactEmail: 'failed-webhook@example.com',
+      contactPhone: '9876543210',
+      webhookUrl: `http://localhost:${receiverPort}/failed-summary`,
+      webhookSecret: 'failed_summary_secret_123'
+    });
+    const failedSession = sessionRepo.create({
+      merchantId: configured.id,
+      orderId: 'FAILED-DELIVERY-SUMMARY',
+      amountPaise: 10000n
+    });
+    db.execute("UPDATE payment_sessions SET status = 'SUCCESS' WHERE id = ?", [failedSession.id]);
+    shouldReceiverFail = true;
+    const delivery = await webhookEngine.dispatch('SUCCESS', failedSession);
+    shouldReceiverFail = false;
+    assert.equal(delivery.delivered, false);
+    row = webhookEngine.listDeliveries({ merchantId: configured.id })[0];
+    assert.equal(row.explanation, 'Delivery failed');
   });
 });

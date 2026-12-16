@@ -5,6 +5,7 @@ info:
   description: |
     Official public integration API and webhook contract for the HPG Sovereign Payment Gateway.
     Allows merchants to create payment sessions, query verification status, and receive authoritative HMAC-SHA256 signed webhooks.
+    New Cash on Delivery orders are unsupported. Historical COD records remain readable through standard payment reads and never count as money received.
 
 servers:
   - url: http://localhost:7000
@@ -165,8 +166,298 @@ paths:
         '101': { description: Switching Protocols }
         '403': { description: Unknown session or a different device }
 
+  /api/v1/merchant/daily-summary:
+    get:
+      summary: Get the store's 30-day daily summary
+      description: Owner or Member, scoped to a store accessible to that user. Days are in IST; all amounts are integer paise represented as strings.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: storeId
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Per-day received and manual-review totals.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DailySummaryResponse'
+        '403': { description: Store is not accessible to this user. }
+
+  /api/v1/merchant/daily-summary.csv:
+    get:
+      summary: Download the store's 30-day daily summary
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: storeId
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: CSV grouped by IST day, with paise amounts.
+          content:
+            text/csv:
+              schema: { type: string }
+        '403': { description: Store is not accessible to this user. }
+
+  /api/v1/admin/daily-summary:
+    get:
+      summary: Get a merchant store's 30-day daily summary
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: merchantId
+          in: query
+          required: true
+          schema: { type: string }
+        - name: storeId
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Per-day received and manual-review totals.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DailySummaryResponse'
+        '404': { description: Merchant or store not found. }
+
+  /api/v1/admin/daily-summary.csv:
+    get:
+      summary: Download a merchant store's 30-day daily summary
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: merchantId
+          in: query
+          required: true
+          schema: { type: string }
+        - name: storeId
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: CSV grouped by IST day, with paise amounts.
+          content:
+            text/csv:
+              schema: { type: string }
+        '404': { description: Merchant or store not found. }
+
+  /api/v1/merchant/webhook-deliveries:
+    get:
+      summary: List webhook deliveries for the signed-in Owner's merchant
+      description: Does not expose webhook secrets, signatures, or payloads.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Delivery attempts and payment explanations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookDeliveryList'
+        '403': { description: Owner role required. }
+
+  /api/v1/merchant/webhook-deliveries/{id}/resend:
+    post:
+      summary: Resend a stored webhook event
+      description: Owner only. Rate limited, audited, signs the unchanged stored payload, and never changes payment status.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Stored event delivered. }
+        '403': { description: Owner role required. }
+        '404': { description: Delivery not found in this merchant. }
+        '429': { description: Resend rate limit reached. }
+
+  /api/v1/admin/webhook-deliveries:
+    get:
+      summary: List webhook deliveries across merchants
+      description: Super Admin only. Does not expose webhook secrets, signatures, or payloads.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: merchantId
+          in: query
+          schema: { type: string }
+        - name: storeId
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Delivery attempts and payment explanations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookDeliveryList'
+
+  /api/v1/admin/webhook-deliveries/{id}/resend:
+    post:
+      summary: Resend a stored webhook event
+      description: Super Admin only. Rate limited, audited, signs the unchanged stored payload, and never changes payment status.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Stored event delivered. }
+        '404': { description: Delivery not found. }
+        '429': { description: Resend rate limit reached. }
+
+  /api/v1/merchant/users:
+    post:
+      summary: Create a Member account
+      description: Owner only. The Owner supplies a password of at least 10 characters and store assignments.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMerchantMemberRequest'
+      responses:
+        '201': { description: Member created. }
+        '403': { description: Owner role required. }
+
+  /api/v1/merchant/users/{id}/reset-password:
+    post:
+      summary: Reset a Member password
+      description: Owner only. Requires a user-entered password of at least 10 characters; signs out the Member without forcing a password change at next login.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordRequest'
+      responses:
+        '200': { description: Password reset. }
+        '403': { description: Owner role required. }
+
+  /api/v1/admin/merchants/{id}/users:
+    post:
+      summary: Create a merchant user
+      description: Super Admin only. A typed password of at least 10 characters is required.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMerchantMemberRequest'
+      responses:
+        '201': { description: Merchant user created. }
+        '403': { description: Super Admin access required. }
+
+  /api/v1/admin/merchant-users/{id}/reset-password:
+    post:
+      summary: Reset a merchant user's password
+      description: Super Admin only. Requires a typed password of at least 10 characters; no first-login change is forced.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordRequest'
+      responses:
+        '200': { description: Password reset. }
+        '403': { description: Super Admin access required. }
+
 components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
   schemas:
+    DailySummaryResponse:
+      type: object
+      required: [days]
+      properties:
+        merchantId: { type: string }
+        storeId: { type: string }
+        days:
+          type: array
+          items:
+            type: object
+            required: [day, receivedCount, receivedAmountPaise, reviewCount, reviewAmountPaise]
+            properties:
+              day: { type: string, format: date, description: Calendar date in IST. }
+              receivedCount: { type: integer, minimum: 0 }
+              receivedAmountPaise: { type: string, pattern: '^[0-9]+$' }
+              reviewCount: { type: integer, minimum: 0 }
+              reviewAmountPaise: { type: string, pattern: '^[0-9]+$' }
+    WebhookDeliveryList:
+      type: object
+      required: [deliveries]
+      properties:
+        deliveries:
+          type: array
+          items:
+            type: object
+            properties:
+              deliveryId: { type: string, nullable: true }
+              merchantId: { type: string }
+              storeId: { type: string, nullable: true }
+              paymentId: { type: string }
+              orderId: { type: string }
+              event: { type: string, nullable: true }
+              time: { type: string, format: date-time }
+              attemptNumber: { type: integer, nullable: true }
+              httpStatus: { type: integer, nullable: true }
+              error: { type: string, nullable: true }
+              deliveryState: { type: string, enum: [DELIVERED, FAILED, NOT_SENT] }
+              paymentStatus: { type: string }
+              explanation: { type: string, nullable: true }
+    PasswordRequest:
+      type: object
+      required: [password]
+      properties:
+        password: { type: string, minLength: 10 }
+    CreateMerchantMemberRequest:
+      type: object
+      required: [name, email, password]
+      properties:
+        name: { type: string }
+        email: { type: string, format: email }
+        password: { type: string, minLength: 10 }
+        role: { type: string, enum: [OWNER, MEMBER] }
+        storeIds:
+          type: array
+          items: { type: string }
     CreatePaymentRequest:
       type: object
       required:

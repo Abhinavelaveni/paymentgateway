@@ -1510,39 +1510,6 @@ export function registerCheckoutRoutes(server, ctx) {
     });
   });
 
-  // GET /api/v1/checkout/:id/cod (Query COD order info)
-  server.get('/api/v1/checkout/:id/cod', async (req, res, params) => {
-    const session = ctx.sessionRepo.findById(params.id);
-    if (!session) {
-      HttpServer.json(res, 404, { error: `Payment session not found: ${params.id}` });
-      return;
-    }
-    let customer = null;
-    if (isPaymentOwner(req, session, ctx) && session.customerId && ctx.customerRepo) {
-      const c = ctx.customerRepo.findById(session.customerId);
-      if (c) {
-        customer = {
-          id: c.id,
-          name: c.name,
-          email: c.email,
-          mobileNumber: c.mobileNumber
-        };
-      }
-    }
-    HttpServer.json(res, 200, {
-      paymentId: session.id,
-      orderId: session.orderId,
-      amount: toRupeesString(session.amountPaise),
-      amountPaise: session.amountPaise.toString(),
-      currency: session.currency,
-      method: session.method,
-      status: session.status,
-      verificationTag: session.verificationTag,
-      customer,
-      placedAt: session.completedAt || session.createdAt
-    });
-  });
-
   // POST /api/v1/checkout/:id/expire (Explicit Client Expiry Trigger)
   server.post('/api/v1/checkout/:id/expire', async (req, res, params) => {
     const session = ctx.sessionRepo.findById(params.id);

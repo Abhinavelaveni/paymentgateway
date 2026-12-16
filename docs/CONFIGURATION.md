@@ -83,8 +83,9 @@ prove which merchant it is. There are three accepted credentials:
 | Admin bearer token | `Authorization: Bearer <ADMIN_API_TOKEN>` | Full access to every merchant's data (operator tooling) |
 | Observer bearer token | `Authorization: Bearer <OBSERVER_API_TOKEN>` | Full access to every merchant's data (local observer processes) |
 
-Affected routes: `GET /api/v1/payments/:id`, `GET /api/v1/payments/:id/cod`,
-`GET /api/v1/orders/:orderId/cod` and `GET /api/v1/checkout/:id/state`.
+Affected routes: `GET /api/v1/payments/:id` and `GET /api/v1/checkout/:id/state`.
+The former COD-specific read routes have been removed; historical COD records remain
+available through the normal payment read APIs and are never counted as money received.
 
 ### On `POST /api/v1/payments`
 

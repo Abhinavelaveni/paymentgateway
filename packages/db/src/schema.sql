@@ -289,6 +289,26 @@ CREATE TABLE IF NOT EXISTS webhook_deliveries (
 
 CREATE INDEX IF NOT EXISTS idx_webhook_deliveries_retry ON webhook_deliveries (is_successful, next_retry_at);
 
+CREATE TABLE IF NOT EXISTS webhook_delivery_attempts (
+    id TEXT PRIMARY KEY,
+    delivery_id TEXT NOT NULL REFERENCES webhook_deliveries(id) ON DELETE CASCADE,
+    attempt_number INT NOT NULL,
+    attempt_type VARCHAR(16) NOT NULL,
+    actor_type VARCHAR(32),
+    actor_id VARCHAR(255),
+    attempted_at TIMESTAMPTZ NOT NULL,
+    completed_at TIMESTAMPTZ,
+    response_status INT,
+    response_error TEXT,
+    is_successful BOOLEAN,
+    UNIQUE (delivery_id, attempt_number)
+);
+
+CREATE INDEX IF NOT EXISTS idx_webhook_delivery_attempts_delivery
+  ON webhook_delivery_attempts (delivery_id, attempt_number);
+CREATE INDEX IF NOT EXISTS idx_webhook_delivery_attempts_actor
+  ON webhook_delivery_attempts (actor_type, actor_id, attempted_at);
+
 -- Durable terminal-event outbox: populated in the same SQLite transaction as the status update.
 -- Only NEW terminal transitions are queued; migrations must never replay historic orders.
 CREATE TABLE IF NOT EXISTS payment_webhook_outbox (

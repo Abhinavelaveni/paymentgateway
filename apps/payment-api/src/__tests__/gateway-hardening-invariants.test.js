@@ -585,7 +585,7 @@ describe('Gateway Hardening & Invariant Protection Test Suite (#23, #25, #26, #2
   });
 
 
-  test('Issue #2: COD endpoints mask customer email and mobile for unauthenticated callers', async () => {
+  test('legacy COD payments remain readable without COD-specific endpoints or customer PII', async () => {
     const sessionRepo = new PaymentSessionRepository(testDb);
     const customerRepo = new CustomerRepository(testDb);
     const merchantId = '00000000-0000-0000-0000-000000000001';
@@ -598,7 +598,7 @@ describe('Gateway Hardening & Invariant Protection Test Suite (#23, #25, #26, #2
     });
 
     const orderId = `COD-PII-${Date.now()}`;
-    sessionRepo.create({
+    const session = sessionRepo.create({
       merchantId,
       customerId: customer.id,
       orderId,
@@ -608,8 +608,7 @@ describe('Gateway Hardening & Invariant Protection Test Suite (#23, #25, #26, #2
     });
 
     // Unauthenticated request without X-Merchant-Key or admin token
-    const url = new URL(`/api/v1/orders/${orderId}/cod`, baseUrl);
-    const rawRes = await new Promise((resolve, reject) => {
+    const request = (url) => new Promise((resolve, reject) => {
       const req = http.request(url, { method: 'GET' }, (res) => {
         let data = '';
         res.on('data', c => { data += c; });
@@ -619,27 +618,12 @@ describe('Gateway Hardening & Invariant Protection Test Suite (#23, #25, #26, #2
       req.end();
     });
 
-    assert.equal(rawRes.status, 200);
-    assert.equal(rawRes.body.customer, null);
-
-    // Authenticated request with X-Merchant-Key
-    const merchant = new MerchantRepository(testDb).findById(merchantId);
-    const authRes = await new Promise((resolve, reject) => {
-      const req = http.request(url, {
-        method: 'GET',
-        headers: { 'X-Merchant-Key': merchant.webhookSecret }
-      }, (res) => {
-        let data = '';
-        res.on('data', c => { data += c; });
-        res.on('end', () => resolve({ status: res.statusCode, body: JSON.parse(data) }));
-      });
-      req.on('error', reject);
-      req.end();
-    });
-
-    assert.equal(authRes.status, 200);
-    assert.equal(authRes.body.customer.name, 'Vikram Malhotra');
-    assert.equal(authRes.body.customer.email, 'vikram.malhotra@testmail.com');
+    assert.equal((await request(new URL(`/api/v1/orders/${orderId}/cod`, baseUrl))).status, 404);
+    const legacyPayment = await request(new URL(`/api/v1/payments/${session.id}`, baseUrl));
+    assert.equal(legacyPayment.status, 200);
+    assert.equal(legacyPayment.body.method, 'COD');
+    assert.equal(legacyPayment.body.status, 'SUCCESS');
+    assert.equal(legacyPayment.body.customer, undefined);
   });
 
   test('Issue #63 & #69: POST /api/v1/payments rejects requests without merchant key, accepts hashed API key, and restricts autoActivate', async () => {

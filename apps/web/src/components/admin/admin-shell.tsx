@@ -17,6 +17,7 @@ import { Security } from "./security";
 import { StoreSettings, useMerchantSettings } from "./store-settings";
 import { Logo } from "@/components/logo";
 import { toJpegDataUrl } from "@/lib/image";
+import { WebhookDeliveries } from "./webhook-deliveries";
 
 const THEME_KEY = "HPG-theme";
 
@@ -208,15 +209,26 @@ type Dashboard = {
   store?: MerchantStore;
   receivingAccount?: { upiId: string; payeeName: string };
   summary?: { today: Total; week: Total; month: Total; all: Total; needsReview: number; pending: number };
-  payments?: Array<{ paymentId: string; orderId: string; amount: string; status: string; method: string; createdAt: string; utr: string | null; payerVpa: string | null; hasScreenshot?: boolean }>;
+  payments?: Array<{ paymentId: string; orderId: string; amount: string; status: string; method: string; createdAt: string; utr: string | null; payerVpa: string | null; hasScreenshot?: boolean; reviewDecision?: "APPROVE" | "REJECT" | null }>;
 };
 const STATUS_LABELS: Record<string, string> = { SUCCESS: "Success", OBSERVED_SUCCESS: "Verified", RECONCILED: "Reconciled", MANUAL_REVIEW: "Needs review", ACTIVE: "Waiting for payment", PROCESSING: "Checking", QUEUED: "Queued", INITIATED: "Not started", FAILED: "Failed", EXPIRED: "Expired", CANCELLED: "Cancelled" };
-type MerchantUser = { id: string; name: string; email: string; role: string; status: string };
+type MerchantUser = { id: string; name: string; email: string; role: string; status: string; storeIds?: string[] };
 type AdminMerchantUser = { id: string; name: string; email: string; role: "OWNER" | "MEMBER"; status: string; lastLoginAt?: string | null; storeIds: string[] };
 type MerchantUserEdit = { id: string; name: string; email: string; role: "OWNER" | "MEMBER"; storeIds: string[] };
 type MerchantDevice = { id: string; name: string; model: string; status: "ONLINE" | "OFFLINE" | "REVOKED"; lastSeenAt: string | null; lastObservationAt: string | null; createdAt: string };
+type DailySummaryRow = { day: string; receivedCount: number; receivedAmountPaise: string; reviewCount: number; reviewAmountPaise: string };
+type PlanUsage = { plan: { code: string; name: string; isActive: boolean }; usage: { activeStores: number; activeDevices: number }; limits: { stores: number | null; devices: number | null } };
+type AuditEntry = { id: string; storeId: string | null; entityType: string; entityId: string; action: string; actorType: string; actorId: string | null; createdAt: string };
+type SupportTicket = { id: string; paymentId: string | null; subject: string; status: string; createdAt: string | Date; updatedAt: string | Date };
+type TicketMessage = { id: string; senderType: string; senderId: string; message: string; createdAt: string | Date };
 type AdminMerchant = { id: string; businessName: string; slug: string; isDefault?: boolean; status?: string; verificationStatus?: string; planCode?: string };
 type AdminPlan = { code: string; name: string; maxStores: number | null; maxDevices: number | null; isActive: boolean };
+
+function formatPaise(paise: string) {
+  const amount = BigInt(paise || "0");
+  const whole = (amount / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return `${whole}.${(amount % 100n).toString().padStart(2, "0")}`;
+}
 
 function MerchantLoginDialog({ open, onBack, onLogin }: { open: boolean; onBack: () => void; onLogin: (session: MerchantSession) => void }) {
   const [email, setEmail] = useState("");
@@ -266,6 +278,21 @@ function MerchantPortal({ session, onSession, onSignOut }: { session: MerchantSe
   const [revokingDeviceId, setRevokingDeviceId] = useState("");
   const devicesRequestId = useRef(0);
   const [users, setUsers] = useState<MerchantUser[]>([]);
+  const [dailySummary, setDailySummary] = useState<DailySummaryRow[]>([]);
+  const [planUsage, setPlanUsage] = useState<PlanUsage | null>(null);
+  const [auditEntries, setAuditEntries] = useState<AuditEntry[]>([]);
+  const [supportTickets, setSupportTickets] = useState<SupportTicket[]>([]);
+  const [selectedTicketId, setSelectedTicketId] = useState("");
+  const [ticketMessages, setTicketMessages] = useState<TicketMessage[]>([]);
+  const [ticketReply, setTicketReply] = useState("");
+  const [ticketDraft, setTicketDraft] = useState({ subject: "", message: "", paymentId: "" });
+  const [reportsLoading, setReportsLoading] = useState(false);
+  const [deviceForm, setDeviceForm] = useState({ name: "", model: "" });
+  const [newDeviceCredentials, setNewDeviceCredentials] = useState<{ deviceToken: string; signingKey: string } | null>(null);
+  const [editingTeamStores, setEditingTeamStores] = useState<MerchantUser | null>(null);
+  const [teamStoreIds, setTeamStoreIds] = useState<string[]>([]);
+  const [resetTarget, setResetTarget] = useState<MerchantUser | null>(null);
+  const [resetPassword, setResetPassword] = useState("");
   const [amount, setAmount] = useState("1.00");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -273,8 +300,7 @@ function MerchantPortal({ session, onSession, onSignOut }: { session: MerchantSe
   const [busy, setBusy] = useState(false);
   const [checkoutUrl, setCheckoutUrl] = useState("");
   const [apiKey, setApiKey] = useState("");
-  const [teamForm, setTeamForm] = useState({ name: "", email: "" });
-  const [temporaryPassword, setTemporaryPassword] = useState("");
+  const [teamForm, setTeamForm] = useState({ name: "", email: "", password: "", storeIds: [] as string[] });
   const [passwordForm, setPasswordForm] = useState({ currentPassword: "", newPassword: "" });
   const [tab, setTab] = useState("payments");
   function openFeature(nextTab: string | null, id: string) {
@@ -296,10 +322,10 @@ function MerchantPortal({ session, onSession, onSignOut }: { session: MerchantSe
     setScreenshot(null);
   }
   async function reviewPayment(decision: "APPROVE" | "REJECT") {
-    if (!screenshot || !window.confirm(decision === "APPROVE" ? "Approve this payment? Check that the money is in your bank or wallet first." : "Reject this payment?")) return;
+    if (!screenshot || !window.confirm(`${decision === "APPROVE" ? "Record an approval" : "Record a rejection"} for this screenshot review? This will not mark the payment received.`)) return;
     const response = await fetch(`/api/v1/merchant/payments/${encodeURIComponent(screenshot.paymentId)}/review`, { method: "POST", headers: { ...authHeaders(), "Content-Type": "application/json" }, body: JSON.stringify({ decision }) });
     if (!response.ok) return void toast.error(((await response.json().catch(() => ({}))) as { error?: string }).error || "Could not save your decision.");
-    toast.success(decision === "APPROVE" ? "Payment approved." : "Payment rejected.");
+    toast.success("Review decision recorded. Payment status is unchanged.");
     closeScreenshot();
     await loadPortal();
   }
@@ -347,11 +373,7 @@ function MerchantPortal({ session, onSession, onSignOut }: { session: MerchantSe
     const current = { ...session, user: me.user, merchant: me.merchant } as MerchantSession;
     setIdentity(current);
     onSession(current);
-    if (me.user?.mustChangePassword) { setDashboard(null); return; }
-    const [storesResponse, usersResponse] = await Promise.all([
-      fetch("/api/v1/merchant/stores", { headers: authHeaders(), cache: "no-store" }),
-      fetch("/api/v1/merchant/users", { headers: authHeaders(), cache: "no-store" }),
-    ]);
+    const storesResponse = await fetch("/api/v1/merchant/stores", { headers: authHeaders(), cache: "no-store" });
     const storeData = storesResponse.ok ? await storesResponse.json() : { stores: [] };
     const availableStores = storeData.stores || [];
     setStores(availableStores);
@@ -362,7 +384,10 @@ function MerchantPortal({ session, onSession, onSignOut }: { session: MerchantSe
       setSelectedStoreId(activeStoreId);
       const params = filterParams(activeStoreId);
       params.set("limit", String(limit));
-      const dashboardResponse = await fetch(`/api/v1/merchant/dashboard?${params}`, { headers: authHeaders(), cache: "no-store" });
+      const [dashboardResponse, summaryResponse] = await Promise.all([
+        fetch(`/api/v1/merchant/dashboard?${params}`, { headers: authHeaders(), cache: "no-store" }),
+        fetch(`/api/v1/merchant/daily-summary?storeId=${encodeURIComponent(activeStoreId)}`, { headers: authHeaders(), cache: "no-store" })
+      ]);
       if (dashboardResponse.ok) {
         const next: Dashboard = await dashboardResponse.json();
         const count = next.summary?.all.count ?? 0;
@@ -371,10 +396,17 @@ function MerchantPortal({ session, onSession, onSignOut }: { session: MerchantSe
         lastReceived.current = { storeId: activeStoreId, count };
         setDashboard(next);
       }
+      if (summaryResponse.ok) setDailySummary((await summaryResponse.json()).days || []);
     } else {
       setDashboard(null);
+      setDailySummary([]);
     }
-    if (usersResponse.ok) setUsers((await usersResponse.json()).users || []);
+    if (me.user?.role === "OWNER") {
+      const usersResponse = await fetch("/api/v1/merchant/users", { headers: authHeaders(), cache: "no-store" });
+      if (usersResponse.ok) setUsers((await usersResponse.json()).users || []);
+    } else {
+      setUsers([]);
+    }
   }, [session, authHeaders, onSession, onSignOut, selectedStoreId, filterParams, limit]);
   useEffect(() => { loadPortal().catch(() => {}); }, [loadPortal]);
   useEffect(() => {
@@ -385,6 +417,112 @@ function MerchantPortal({ session, onSession, onSignOut }: { session: MerchantSe
     }, 10_000);
     return () => window.clearInterval(timer);
   }, [loadPortal, loadDevices]);
+
+  const loadOwnerReports = useCallback(async () => {
+    if (identity?.user?.role !== "OWNER") return;
+    setReportsLoading(true);
+    try {
+      const [usageResponse, auditResponse, ticketsResponse] = await Promise.all([
+        fetch("/api/v1/merchant/plan-usage", { headers: authHeaders(), cache: "no-store" }),
+        fetch("/api/v1/merchant/audit-log", { headers: authHeaders(), cache: "no-store" }),
+        fetch("/api/v1/merchant/tickets", { headers: authHeaders(), cache: "no-store" }),
+      ]);
+      if (usageResponse.ok) setPlanUsage(await usageResponse.json());
+      if (auditResponse.ok) setAuditEntries((await auditResponse.json()).entries || []);
+      if (ticketsResponse.ok) setSupportTickets((await ticketsResponse.json()).tickets || []);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not load merchant reports");
+    } finally {
+      setReportsLoading(false);
+    }
+  }, [authHeaders, identity?.user?.role]);
+
+  useEffect(() => {
+    if (tab === "reports" && identity?.user?.role === "OWNER") void loadOwnerReports();
+  }, [tab, identity?.user?.role, loadOwnerReports]);
+
+  async function exportDailySummary() {
+    const response = await fetch(`/api/v1/merchant/daily-summary.csv?storeId=${encodeURIComponent(selectedStoreId)}`, { headers: authHeaders() });
+    if (!response.ok) {
+      const data = await response.json();
+      return toast.error(data.error || "Could not export daily summary");
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `daily-summary-${dashboard?.store?.slug || "store"}.csv`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function loadTicket(ticketId: string) {
+    setSelectedTicketId(ticketId);
+    const response = await fetch(`/api/v1/merchant/tickets/${encodeURIComponent(ticketId)}/messages`, { headers: authHeaders(), cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok) return toast.error(data.error || "Could not load support ticket");
+    setTicketMessages(data.messages || []);
+  }
+
+  async function replyToTicket(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedTicketId || !ticketReply.trim()) return;
+    const response = await fetch(`/api/v1/merchant/tickets/${encodeURIComponent(selectedTicketId)}/messages`, {
+      method: "POST",
+      headers: { ...authHeaders(), "Content-Type": "application/json" },
+      body: JSON.stringify({ message: ticketReply }),
+    });
+    const data = await response.json();
+    if (!response.ok) return toast.error(data.error || "Could not send support reply");
+    setTicketReply("");
+    await loadTicket(selectedTicketId);
+    await loadOwnerReports();
+  }
+
+  async function createSupportTicket(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const response = await fetch("/api/v1/merchant/tickets", {
+      method: "POST",
+      headers: { ...authHeaders(), "Content-Type": "application/json" },
+      body: JSON.stringify(ticketDraft),
+    });
+    const data = await response.json();
+    if (!response.ok) return toast.error(data.error || "Could not create support ticket");
+    setTicketDraft({ subject: "", message: "", paymentId: "" });
+    await loadOwnerReports();
+    if (data.ticket?.id) await loadTicket(data.ticket.id);
+    toast.success("Support ticket created");
+  }
+
+  async function registerDevice(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const response = await fetch("/api/v1/merchant/devices/register", {
+      method: "POST",
+      headers: { ...authHeaders(), "Content-Type": "application/json" },
+      body: JSON.stringify({ storeId: selectedStoreId, deviceName: deviceForm.name, deviceModel: deviceForm.model }),
+    });
+    const data = await response.json();
+    if (!response.ok) return toast.error(data.error || "Could not add phone");
+    setNewDeviceCredentials({ deviceToken: data.deviceToken, signingKey: data.signingKey });
+    setDeviceForm({ name: "", model: "" });
+    toast.success("Phone added");
+    await loadDevices();
+  }
+
+  async function saveTeamStoreAccess(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingTeamStores) return;
+    const response = await fetch(`/api/v1/merchant/users/${encodeURIComponent(editingTeamStores.id)}/store-access`, {
+      method: "POST",
+      headers: { ...authHeaders(), "Content-Type": "application/json" },
+      body: JSON.stringify({ storeIds: teamStoreIds }),
+    });
+    const data = await response.json();
+    if (!response.ok) return toast.error(data.error || "Could not update store access");
+    setEditingTeamStores(null);
+    await loadPortal();
+    toast.success("Member store access updated");
+  }
 
   async function saveUpi(storeId: string, upiId: string, currentPassword: string) {
     const response = await fetch(`/api/v1/merchant/stores/${encodeURIComponent(storeId)}/upi`, { method: "POST", headers: { ...authHeaders(), "Content-Type": "application/json" }, body: JSON.stringify({ upiId, currentPassword }) });
@@ -439,13 +577,17 @@ function MerchantPortal({ session, onSession, onSignOut }: { session: MerchantSe
     const response = await fetch("/api/v1/merchant/users", { method: "POST", headers: { ...authHeaders(), "Content-Type": "application/json" }, body: JSON.stringify(teamForm) });
     const data = await response.json();
     if (!response.ok) return toast.error(data.error || "Could not add user");
-    setTemporaryPassword(data.temporaryPassword);
-    setTeamForm({ name: "", email: "" });
+    setTeamForm({ name: "", email: "", password: "", storeIds: [] });
     loadPortal();
     toast.success("Team login created");
   }
 
   async function manageTeamUser(user: MerchantUser, action: "disable" | "enable" | "reset-password" | "delete") {
+    if (action === "reset-password") {
+      setResetTarget(user);
+      setResetPassword("");
+      return;
+    }
     const question = {
       disable: `Disable ${user.name}? They are signed out and their HPG devices disconnected.`,
       enable: "",
@@ -457,9 +599,23 @@ function MerchantPortal({ session, onSession, onSignOut }: { session: MerchantSe
     const response = await fetch(action === "delete" ? base : `${base}/${action}`, { method: action === "delete" ? "DELETE" : "POST", headers: authHeaders() });
     const data = await response.json();
     if (!response.ok) return toast.error(data.error || "Could not update the team member");
-    setTemporaryPassword(data.temporaryPassword || "");
     loadPortal();
     toast.success("Team member updated");
+  }
+
+  async function resetTeamPassword(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!resetTarget) return;
+    const response = await fetch(`/api/v1/merchant/users/${encodeURIComponent(resetTarget.id)}/reset-password`, {
+      method: "POST",
+      headers: { ...authHeaders(), "Content-Type": "application/json" },
+      body: JSON.stringify({ password: resetPassword }),
+    });
+    const data = await response.json();
+    if (!response.ok) return toast.error(data.error || "Could not reset the password");
+    setResetTarget(null);
+    setResetPassword("");
+    toast.success("Password reset; the user has been signed out");
   }
 
   async function createStore(event: React.FormEvent<HTMLFormElement>) {
@@ -517,8 +673,6 @@ function MerchantPortal({ session, onSession, onSignOut }: { session: MerchantSe
     }
   }
 
-  if (identity?.user?.mustChangePassword) return <main className="admin-page flex min-h-screen items-center justify-center"><Card className="w-full max-w-md"><CardHeader><CardTitle>Set a new password</CardTitle><CardDescription>This temporary password must be replaced before you can access payments.</CardDescription></CardHeader><CardContent><form className="space-y-3" onSubmit={submitPassword}><div className="space-y-1.5"><Label htmlFor="current-password">Temporary password</Label><Input id="current-password" type="password" required value={passwordForm.currentPassword} onChange={(e) => setPasswordForm((v) => ({ ...v, currentPassword: e.target.value }))} /></div><div className="space-y-1.5"><Label htmlFor="new-password">New password (12+ characters)</Label><Input id="new-password" type="password" minLength={12} required value={passwordForm.newPassword} onChange={(e) => setPasswordForm((v) => ({ ...v, newPassword: e.target.value }))} /></div><Button className="w-full" type="submit" disabled={changingPassword}>{changingPassword ? "Saving…" : "Set password"}</Button></form></CardContent></Card></main>;
-
   return <div className="min-h-screen bg-background text-foreground"><header className="admin-topbar border-b"><div className="admin-page flex min-h-16 items-center justify-between gap-4 py-3"><div><h1 className="font-semibold">{identity?.merchant?.businessName || "Merchant portal"}</h1><p className="text-xs text-muted-foreground">{identity?.user?.name} · {identity?.user?.email}</p></div><Button variant="outline" size="sm" onClick={onSignOut}><LogOut className="mr-2 size-4" />Sign out</Button></div></header>
     <main className="admin-page space-y-4 py-6">
       <Card id="f-store"><CardContent className="flex flex-col gap-3 pt-6 sm:flex-row sm:items-end sm:justify-between"><div className="min-w-0 space-y-1.5"><Label htmlFor="merchant-store">Active store</Label><select id="merchant-store" className="h-10 w-full sm:w-auto sm:min-w-56 rounded-md border bg-background px-3 text-sm" value={selectedStoreId} onChange={(event) => setSelectedStoreId(event.target.value)}>{stores.map((store) => <option key={store.id} value={store.id}>{store.name}{store.isDefault ? " (default)" : ""}</option>)}</select></div>{identity?.user?.role === "OWNER" && <form className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]" onSubmit={createStore}><Input aria-label="Store name" placeholder="Store name" required value={storeForm.name} onChange={(event) => { const name = event.target.value; setStoreForm({ name, slug: name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") }); }} /><Input aria-label="Store slug" placeholder="store-slug" required value={storeForm.slug} onChange={(event) => setStoreForm((value) => ({ ...value, slug: event.target.value }))} /><Button type="submit"><Plus className="mr-2 size-4" />Add store</Button></form>}</CardContent></Card>
@@ -533,20 +687,21 @@ function MerchantPortal({ session, onSession, onSignOut }: { session: MerchantSe
         ["Create and share a payment link", "collect", "f-collect", true],
         [identity?.user?.role === "OWNER" ? "Set store UPI IDs" : "View receiving UPI ID", "settings", "f-upi", true],
         ["Upload a wallet QR", "settings", "f-wallet", identity?.user?.role === "OWNER"],
-        ["Manage HPG phones", "settings", "f-phones", true],
+        [identity?.user?.role === "OWNER" ? "Manage HPG phones" : "View phone status", "settings", "f-phones", true],
         ["Connect your website or CRM", "settings", "f-integration", identity?.user?.role === "OWNER"],
-        ["API key", "settings", "f-key", true],
-        ["Team users", "settings", "f-team", true],
+        ["API key", "settings", "f-key", identity?.user?.role === "OWNER"],
+        ["Team users", "settings", "f-team", identity?.user?.role === "OWNER"],
+        ["Daily summary and reports", "reports", "f-reports", true],
         ["Add a store", null, "f-store", identity?.user?.role === "OWNER"],
         ["Change password", "settings", "f-password", true],
       ] as const).filter((feature) => feature[3]).map(([label, nextTab, id]) => <Button key={label} type="button" variant="outline" className="h-auto whitespace-normal py-2" onClick={() => openFeature(nextTab, id)}>{label}</Button>)}</CardContent></Card>
       <Tabs value={tab} onValueChange={(value) => setTab(String(value))}>
-        <TabsList className="mb-4"><TabsTrigger value="payments">Payments</TabsTrigger><TabsTrigger value="collect">Collect money</TabsTrigger><TabsTrigger value="settings">Settings</TabsTrigger></TabsList>
+        <TabsList className="mb-4"><TabsTrigger value="payments">Payments</TabsTrigger><TabsTrigger value="collect">Collect money</TabsTrigger><TabsTrigger value="reports">Reports</TabsTrigger><TabsTrigger value="settings">Settings</TabsTrigger></TabsList>
         <TabsContent value="payments" className="space-y-4">
       <Card id="f-payments"><CardHeader><CardTitle className="text-base">Payments · {dashboard?.store?.name || "Store"}</CardTitle><CardDescription>Updates every 10 seconds. Dates are filtered by when the payment was created.</CardDescription></CardHeader><CardContent className="space-y-3">
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap"><Input className="sm:w-56" aria-label="Search transactions" placeholder="Search order or payment ID" value={search} onChange={(event) => setSearch(event.target.value)} /><select aria-label="Transaction status" className="h-10 rounded-md border bg-background px-3 text-sm" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="">All statuses</option>{Object.entries(STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><Input className="sm:w-40" type="date" aria-label="From date" value={range.from} onChange={(event) => setRange((value) => ({ ...value, from: event.target.value }))} /><Input className="sm:w-40" type="date" aria-label="To date" value={range.to} onChange={(event) => setRange((value) => ({ ...value, to: event.target.value }))} /><Button variant="outline" onClick={exportTransactions}>Export CSV</Button></div>
-        {screenshot && <div className="space-y-2 rounded border p-3"><p className="text-xs text-muted-foreground">Uploaded by the payer. A screenshot can be faked, so check your bank or wallet before delivering.</p>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={screenshot.url} alt="Payment screenshot" className="max-h-96 rounded" /><div className="flex flex-wrap gap-2">{dashboard?.payments?.some((p) => p.paymentId === screenshot.paymentId && p.status === "MANUAL_REVIEW") && <><Button size="sm" onClick={() => reviewPayment("APPROVE")}>Approve payment</Button><Button size="sm" variant="destructive" onClick={() => reviewPayment("REJECT")}>Reject</Button></>}<Button size="sm" variant="outline" onClick={closeScreenshot}>Close</Button></div></div>}
-        {dashboard?.payments?.map((payment) => <div key={payment.paymentId} className="grid gap-1 rounded border p-3 text-sm sm:grid-cols-4"><div><p className="break-all font-medium">{payment.orderId}</p>{(payment.utr || payment.payerVpa) && <p className="break-all text-xs text-muted-foreground">{[payment.utr && `UTR ${payment.utr}`, payment.payerVpa].filter(Boolean).join(" · ")}</p>}{payment.hasScreenshot && <button type="button" className="text-xs underline" onClick={() => viewScreenshot(payment.paymentId)}>View screenshot</button>}</div><span className="font-medium">₹{payment.amount}</span><span className={payment.status === "MANUAL_REVIEW" ? "text-amber-600" : ""}>{payment.method === "COD" ? "Cash on delivery order" : STATUS_LABELS[payment.status] || payment.status}</span><span>{new Date(payment.createdAt).toLocaleString()}</span></div>)}
+        {screenshot && <div className="space-y-2 rounded border p-3"><p className="text-xs text-muted-foreground">Uploaded by the payer. A screenshot can be faked, so check your bank or wallet before delivering. Saving a decision does not change payment status.</p>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={screenshot.url} alt="Payment screenshot" className="max-h-96 rounded" /><div className="flex flex-wrap gap-2">{dashboard?.payments?.some((p) => p.paymentId === screenshot.paymentId && p.status === "MANUAL_REVIEW" && !p.reviewDecision) && <><Button size="sm" onClick={() => reviewPayment("APPROVE")}>Record approval</Button><Button size="sm" variant="destructive" onClick={() => reviewPayment("REJECT")}>Record rejection</Button></>}<Button size="sm" variant="outline" onClick={closeScreenshot}>Close</Button></div></div>}
+        {dashboard?.payments?.map((payment) => <div key={payment.paymentId} className="grid gap-1 rounded border p-3 text-sm sm:grid-cols-4"><div><p className="break-all font-medium">{payment.orderId}</p>{(payment.utr || payment.payerVpa) && <p className="break-all text-xs text-muted-foreground">{[payment.utr && `UTR ${payment.utr}`, payment.payerVpa].filter(Boolean).join(" · ")}</p>}{payment.hasScreenshot && <button type="button" className="text-xs underline" onClick={() => viewScreenshot(payment.paymentId)}>View screenshot</button>}</div><span className="font-medium">₹{payment.amount}</span><span className={payment.status === "MANUAL_REVIEW" ? "text-amber-600" : ""}>{payment.method === "COD" ? "Legacy order" : STATUS_LABELS[payment.status] || payment.status}{payment.reviewDecision ? ` · Review ${payment.reviewDecision === "APPROVE" ? "approved" : "rejected"}` : ""}</span><span>{new Date(payment.createdAt).toLocaleString()}</span></div>)}
         {!dashboard?.payments?.length && <p className="text-sm text-muted-foreground">No payments found.</p>}
         {dashboard?.payments?.length === limit && limit < 500 && <Button variant="outline" onClick={() => setLimit((value) => value + 50)}>Show more</Button>}
       </CardContent></Card>
@@ -554,16 +709,27 @@ function MerchantPortal({ session, onSession, onSignOut }: { session: MerchantSe
         <TabsContent value="collect" className="space-y-4">
         <Card id="f-collect"><CardHeader><CardTitle className="text-base">Create payment</CardTitle><CardDescription>Payments are created for {identity?.merchant?.businessName}. Bank observation is required to confirm payment.</CardDescription></CardHeader><CardContent><form className="space-y-3" onSubmit={createPayment}><div className="space-y-1.5"><Label htmlFor="merchant-payment-amount">Amount (INR)</Label><Input id="merchant-payment-amount" type="number" min="0.01" step="0.01" required value={amount} onChange={(e) => setAmount(e.target.value)} /></div><Button type="submit" disabled={busy}>{busy ? "Creating…" : "Create UPI checkout"}</Button></form>{checkoutUrl && <p className="mt-3 break-all text-sm"><a className="text-primary underline" href={checkoutUrl} target="_blank" rel="noreferrer">{checkoutUrl}</a></p>}{checkoutUrl && <div className="mt-2 flex flex-wrap gap-2"><Button type="button" size="sm" variant="outline" onClick={() => void navigator.clipboard?.writeText(checkoutUrl).then(() => toast.success("Link copied"))}>Copy link</Button><a className="inline-flex h-8 items-center rounded-md border px-3 text-sm" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(`Pay here: ${checkoutUrl}`)}`}>Share on WhatsApp</a></div>}</CardContent></Card>
         </TabsContent>
+        <TabsContent value="reports" className="space-y-4">
+          <Card id="f-reports"><CardHeader className="flex flex-row items-start justify-between gap-3"><div><CardTitle className="text-base">Daily summary · {dashboard?.store?.name || "Store"}</CardTitle><CardDescription>Payments grouped by Indian Standard Time for the last 30 days. Received totals use the dashboard’s received-payment rule.</CardDescription></div><Button type="button" variant="outline" onClick={() => void exportDailySummary()} disabled={!selectedStoreId}>Download CSV</Button></CardHeader><CardContent className="space-y-2">{dailySummary.map((day) => <div key={day.day} className="grid gap-1 rounded border p-3 text-sm sm:grid-cols-[1fr_1fr_1fr]"><span className="font-medium">{day.day} (IST)</span><span>Received: {day.receivedCount} · ₹{formatPaise(day.receivedAmountPaise)}</span><span className="text-amber-700">Needs review: {day.reviewCount} · ₹{formatPaise(day.reviewAmountPaise)}</span></div>)}{!dailySummary.length && <p className="text-sm text-muted-foreground">No summary data for this store.</p>}</CardContent></Card>
+          {identity?.user?.role === "OWNER" && <><Card><CardHeader><CardTitle className="text-base">Plan and usage</CardTitle></CardHeader><CardContent>{reportsLoading && !planUsage ? <p className="text-sm text-muted-foreground">Loading…</p> : planUsage ? <p className="text-sm">{planUsage.plan.name} · {planUsage.usage.activeStores}/{planUsage.limits.stores ?? "unlimited"} stores · {planUsage.usage.activeDevices}/{planUsage.limits.devices ?? "unlimited"} phones</p> : <p className="text-sm text-muted-foreground">Usage is unavailable.</p>}</CardContent></Card>
+            <WebhookDeliveries ownerToken={session.token} />
+            <Card><CardHeader><CardTitle className="text-base">Support tickets</CardTitle></CardHeader><CardContent className="space-y-4"><form className="grid gap-2 rounded border p-3" onSubmit={createSupportTicket}><Label htmlFor="ticket-subject">New ticket subject</Label><Input id="ticket-subject" maxLength={160} required value={ticketDraft.subject} onChange={(event) => setTicketDraft((value) => ({ ...value, subject: event.target.value }))} /><Label htmlFor="ticket-payment-id">Related payment ID (optional)</Label><Input id="ticket-payment-id" value={ticketDraft.paymentId} onChange={(event) => setTicketDraft((value) => ({ ...value, paymentId: event.target.value }))} /><Label htmlFor="ticket-message">Message</Label><Input id="ticket-message" maxLength={5000} required value={ticketDraft.message} onChange={(event) => setTicketDraft((value) => ({ ...value, message: event.target.value }))} /><Button className="justify-self-start" size="sm" type="submit">Create ticket</Button></form><div className="grid gap-4 md:grid-cols-2"><div className="space-y-2">{supportTickets.map((ticket) => <button key={ticket.id} type="button" className={`block w-full rounded border p-3 text-left text-sm ${selectedTicketId === ticket.id ? "border-primary" : ""}`} onClick={() => void loadTicket(ticket.id)}><span className="font-medium">{ticket.subject}</span><span className="block text-muted-foreground">{ticket.status} · {new Date(ticket.updatedAt).toLocaleString()}</span></button>)}{!supportTickets.length && <p className="text-sm text-muted-foreground">No support tickets.</p>}</div><div className="space-y-3">{ticketMessages.map((message) => <div key={message.id} className="rounded border p-3 text-sm"><p>{message.message}</p><p className="mt-1 text-xs text-muted-foreground">{message.senderType} · {new Date(message.createdAt).toLocaleString()}</p></div>)}{selectedTicketId && <form className="space-y-2" onSubmit={replyToTicket}><Label htmlFor="ticket-reply">Reply</Label><Input id="ticket-reply" required value={ticketReply} onChange={(event) => setTicketReply(event.target.value)} /><Button size="sm" type="submit">Send reply</Button></form>}</div></div></CardContent></Card>
+            <Card><CardHeader><CardTitle className="text-base">Audit log</CardTitle></CardHeader><CardContent className="space-y-2">{auditEntries.map((entry) => <div key={entry.id} className="rounded border p-3 text-sm"><p className="font-medium">{entry.action}</p><p className="text-muted-foreground">{entry.entityType} · {entry.entityId} · {entry.actorType} · {new Date(entry.createdAt).toLocaleString()}</p></div>)}{!auditEntries.length && <p className="text-sm text-muted-foreground">No audit entries.</p>}</CardContent></Card>
+          </>}
+        </TabsContent>
         <TabsContent value="settings" className="space-y-4">
       {identity?.user?.role === "OWNER"
         ? <Card id="f-upi"><CardHeader><CardTitle className="text-base">UPI IDs</CardTitle><CardDescription>Money for each store goes straight to its UPI ID. The HPG phone must receive the bank alerts for that account.</CardDescription></CardHeader><CardContent className="space-y-3">{stores.map((store) => <StoreUpiRow key={store.id} store={store} needsPassword onSave={(upiId, password) => saveUpi(store.id, upiId, password)} />)}</CardContent></Card>
         : <Card id="f-upi"><CardHeader><CardTitle className="text-base">Receiving account</CardTitle></CardHeader><CardContent>{dashboard?.receivingAccount ? <><p className="font-medium">{dashboard.receivingAccount.payeeName}</p><p className="text-sm text-muted-foreground">{dashboard.receivingAccount.upiId}</p></> : <p className="text-sm text-destructive">No UPI ID is set. Ask the merchant owner to add one.</p>}</CardContent></Card>}
       {identity?.user?.role === "OWNER" && <Card id="f-wallet"><CardHeader><CardTitle className="text-base">Wallet QR</CardTitle><CardDescription>Payers can switch between UPI and this QR. Wallet payments are confirmed from the payer's screenshot, so check your wallet before approving.</CardDescription></CardHeader><CardContent className="space-y-3">{stores.map((store) => <WalletQrRow key={store.id} storeId={store.id} storeName={store.name} token={session.token} />)}</CardContent></Card>}
-      <Card id="f-phones"><CardHeader className="flex flex-row items-start justify-between gap-3"><div><CardTitle className="text-base">HPG devices · {dashboard?.store?.name || "Store"}</CardTitle><CardDescription>Devices connected to this store. Online means a heartbeat was received in the last 10 seconds.</CardDescription></div><Button type="button" variant="outline" size="sm" onClick={() => void loadDevices()} disabled={devicesLoading}><RefreshCw className={`mr-2 size-4 ${devicesLoading ? "animate-spin" : ""}`} />Refresh</Button></CardHeader><CardContent className="space-y-3">{devicesLoading && !devices.length ? <p className="text-sm text-muted-foreground">Loading devices…</p> : devices.map((device) => <div key={device.id} className="flex flex-col gap-3 rounded border p-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-start gap-3"><Smartphone className="mt-0.5 size-4 text-muted-foreground" /><div className="space-y-1 text-sm"><p className="font-medium">{device.name} <span className="font-normal text-muted-foreground">· {device.model}</span></p><p className="text-muted-foreground">Last seen: {device.lastSeenAt ? new Date(device.lastSeenAt).toLocaleString() : "Never"}{device.lastObservationAt ? ` · Last observation: ${new Date(device.lastObservationAt).toLocaleString()}` : ""}</p><p className={device.status === "ONLINE" ? "text-emerald-600" : device.status === "REVOKED" ? "text-destructive" : "text-amber-600"}>{device.status === "ONLINE" ? "Connected and sending heartbeats." : device.status === "REVOKED" ? "Disconnected. Sign in and reconnect this device to restore access." : "No recent heartbeat. Check internet, background access, and notification permissions."}</p></div></div>{device.status !== "REVOKED" && <Button type="button" variant="outline" size="sm" onClick={() => void revokeDevice(device)} disabled={revokingDeviceId === device.id}><Trash2 className="mr-2 size-4" />{revokingDeviceId === device.id ? "Disconnecting…" : "Disconnect"}</Button>}</div>)}{!devicesLoading && !devices.length && <p className="text-sm text-muted-foreground">No HPG devices are connected to this store.</p>}</CardContent></Card>
+      <Card id="f-phones"><CardHeader className="flex flex-row items-start justify-between gap-3"><div><CardTitle className="text-base">HPG devices · {dashboard?.store?.name || "Store"}</CardTitle><CardDescription>Devices connected to this store. Online means a heartbeat was received in the last 10 seconds.</CardDescription></div><Button type="button" variant="outline" size="sm" onClick={() => void loadDevices()} disabled={devicesLoading}><RefreshCw className={`mr-2 size-4 ${devicesLoading ? "animate-spin" : ""}`} />Refresh</Button></CardHeader><CardContent className="space-y-3">{identity?.user?.role === "OWNER" && <form className="grid gap-2 border-b pb-3 sm:grid-cols-[1fr_1fr_auto]" onSubmit={registerDevice}><Input aria-label="Phone name" placeholder="Phone name" required value={deviceForm.name} onChange={(event) => setDeviceForm((value) => ({ ...value, name: event.target.value }))} /><Input aria-label="Phone model" placeholder="Model" required value={deviceForm.model} onChange={(event) => setDeviceForm((value) => ({ ...value, model: event.target.value }))} /><Button type="submit">Add phone</Button></form>}{newDeviceCredentials && <div className="break-all rounded bg-muted p-3 text-sm"><p className="font-medium">Copy these credentials into the HPG phone app now.</p><p>Device token: <code>{newDeviceCredentials.deviceToken}</code></p><p>Signing key: <code>{newDeviceCredentials.signingKey}</code></p><Button type="button" size="sm" variant="ghost" onClick={() => setNewDeviceCredentials(null)}>Hide credentials</Button></div>}{devicesLoading && !devices.length ? <p className="text-sm text-muted-foreground">Loading devices…</p> : devices.map((device) => <div key={device.id} className="flex flex-col gap-3 rounded border p-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-start gap-3"><Smartphone className="mt-0.5 size-4 text-muted-foreground" /><div className="space-y-1 text-sm"><p className="font-medium">{device.name} <span className="font-normal text-muted-foreground">· {device.model}</span></p><p className="text-muted-foreground">Last seen: {device.lastSeenAt ? new Date(device.lastSeenAt).toLocaleString() : "Never"}{device.lastObservationAt ? ` · Last observation: ${new Date(device.lastObservationAt).toLocaleString()}` : ""}</p><p className={device.status === "ONLINE" ? "text-emerald-600" : device.status === "REVOKED" ? "text-destructive" : "text-amber-600"}>{device.status === "ONLINE" ? "Connected and sending heartbeats." : device.status === "REVOKED" ? "Disconnected. Sign in and reconnect this device to restore access." : "No recent heartbeat. Check internet, background access, and notification permissions."}</p></div></div>{identity?.user?.role === "OWNER" && device.status !== "REVOKED" && <Button type="button" variant="outline" size="sm" onClick={() => void revokeDevice(device)} disabled={revokingDeviceId === device.id}><Trash2 className="mr-2 size-4" />{revokingDeviceId === device.id ? "Disconnecting…" : "Disconnect"}</Button>}</div>)}{!devicesLoading && !devices.length && <p className="text-sm text-muted-foreground">No HPG devices are connected to this store.</p>}</CardContent></Card>
       {identity?.user?.role === "OWNER" && <div id="f-integration"><OwnerIntegration token={session.token} storeId={selectedStoreId} /></div>}
-      <Card id="f-key"><CardHeader><CardTitle className="text-base">API key</CardTitle><CardDescription>Use this key only from your server. It is shared by authorized users of this merchant account.</CardDescription></CardHeader><CardContent className="space-y-3">{identity?.user?.role === "OWNER" && <Button variant="outline" onClick={rotateKey}>Generate / rotate API key</Button>}{apiKey && <div className="break-all rounded bg-muted p-3 font-mono text-sm"><p>{apiKey}</p><Button size="sm" variant="ghost" onClick={() => navigator.clipboard?.writeText(apiKey)}>Copy key</Button></div>}</CardContent></Card>
+      {identity?.user?.role === "OWNER" && <Card id="f-key"><CardHeader><CardTitle className="text-base">API key</CardTitle><CardDescription>Use this key only from your server. It is shared by authorized users of this merchant account.</CardDescription></CardHeader><CardContent className="space-y-3"><Button variant="outline" onClick={rotateKey}>Generate / rotate API key</Button>{apiKey && <div className="break-all rounded bg-muted p-3 font-mono text-sm"><p>{apiKey}</p><Button size="sm" variant="ghost" onClick={() => navigator.clipboard?.writeText(apiKey)}>Copy key</Button></div>}</CardContent></Card>}
       <Card id="f-password"><CardHeader><CardTitle className="text-base">Change password</CardTitle></CardHeader><CardContent><form className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]" onSubmit={submitPassword}><div className="space-y-1.5"><Label htmlFor="change-current">Current password</Label><Input id="change-current" type="password" autoComplete="current-password" required value={passwordForm.currentPassword} onChange={(e) => setPasswordForm((v) => ({ ...v, currentPassword: e.target.value }))} /></div><div className="space-y-1.5"><Label htmlFor="change-new">New password (12+ characters)</Label><Input id="change-new" type="password" autoComplete="new-password" minLength={12} required value={passwordForm.newPassword} onChange={(e) => setPasswordForm((v) => ({ ...v, newPassword: e.target.value }))} /></div><div className="flex items-end"><Button type="submit" disabled={changingPassword}>{changingPassword ? "Saving…" : "Change"}</Button></div></form></CardContent></Card>
-      <Card id="f-team"><CardHeader><CardTitle className="text-base">Team users</CardTitle><CardDescription>Members can create and review payments for this merchant, but cannot rotate its API key.</CardDescription></CardHeader><CardContent className="space-y-3">{users.map((user) => <div key={user.id} className="rounded border p-3 text-sm"><span className="font-medium">{user.name}</span><span className="text-muted-foreground"> · {user.email} · {user.role} · {user.status}</span>{identity?.user?.role === "OWNER" && user.role === "MEMBER" && <div className="mt-2 flex flex-wrap gap-2">{user.status === "ACTIVE" && <><Button size="sm" variant="outline" onClick={() => manageTeamUser(user, "reset-password")}>Reset password</Button><Button size="sm" variant="outline" onClick={() => manageTeamUser(user, "disable")}>Disable</Button></>}{user.status === "DISABLED" && <Button size="sm" variant="outline" onClick={() => manageTeamUser(user, "enable")}>Enable</Button>}<Button size="sm" variant="outline" className="text-destructive" onClick={() => manageTeamUser(user, "delete")}>Delete</Button></div>}</div>)}{identity?.user?.role === "OWNER" && <form className="grid gap-3 border-t pt-4 sm:grid-cols-[1fr_1fr_auto]" onSubmit={addTeamUser}><div className="space-y-1.5"><Label htmlFor="team-name">Name</Label><Input id="team-name" required value={teamForm.name} onChange={(e) => setTeamForm((v) => ({ ...v, name: e.target.value }))} /></div><div className="space-y-1.5"><Label htmlFor="team-email">Email</Label><Input id="team-email" type="email" required value={teamForm.email} onChange={(e) => setTeamForm((v) => ({ ...v, email: e.target.value }))} /></div><div className="flex items-end"><Button type="submit">Add user</Button></div></form>}{temporaryPassword && <div className="rounded bg-muted p-3 text-sm"><p>Temporary password — copy it now</p><code className="break-all">{temporaryPassword}</code></div>}</CardContent></Card>
+      {identity?.user?.role === "OWNER" && <Card id="f-team"><CardHeader><CardTitle className="text-base">Team users</CardTitle><CardDescription>Members can create payments and record screenshot reviews for their assigned stores. Screenshot reviews never mark payments received.</CardDescription></CardHeader><CardContent className="space-y-3">{users.map((user) => <div key={user.id} className="rounded border p-3 text-sm"><span className="font-medium">{user.name}</span><span className="text-muted-foreground"> · {user.email} · {user.role} · {user.status}</span>{user.role === "MEMBER" && <><p className="mt-1 text-xs text-muted-foreground">Stores: {user.storeIds?.map((id) => stores.find((store) => store.id === id)?.name || id).join(", ") || "None assigned"}</p><div className="mt-2 flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => { setEditingTeamStores(user); setTeamStoreIds(user.storeIds || []); }}>Store access</Button>{user.status === "ACTIVE" && <><Button size="sm" variant="outline" onClick={() => manageTeamUser(user, "reset-password")}>Reset password</Button><Button size="sm" variant="outline" onClick={() => manageTeamUser(user, "disable")}>Disable</Button></>}{user.status === "DISABLED" && <Button size="sm" variant="outline" onClick={() => manageTeamUser(user, "enable")}>Enable</Button>}<Button size="sm" variant="outline" className="text-destructive" onClick={() => manageTeamUser(user, "delete")}>Delete</Button></div></>}</div>)}<form className="grid gap-3 border-t pt-4" onSubmit={addTeamUser}><div className="grid gap-3 sm:grid-cols-3"><div className="space-y-1.5"><Label htmlFor="team-name">Name</Label><Input id="team-name" required value={teamForm.name} onChange={(e) => setTeamForm((v) => ({ ...v, name: e.target.value }))} /></div><div className="space-y-1.5"><Label htmlFor="team-email">Email</Label><Input id="team-email" type="email" required value={teamForm.email} onChange={(e) => setTeamForm((v) => ({ ...v, email: e.target.value }))} /></div><div className="space-y-1.5"><Label htmlFor="team-password">Password (10+ characters)</Label><Input id="team-password" type="password" autoComplete="new-password" minLength={10} required value={teamForm.password} onChange={(e) => setTeamForm((v) => ({ ...v, password: e.target.value }))} /></div></div><div className="space-y-2"><Label>Store access</Label><div className="flex flex-wrap gap-3">{stores.map((store) => <label key={store.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={teamForm.storeIds.includes(store.id)} onChange={(event) => setTeamForm((value) => ({ ...value, storeIds: event.target.checked ? [...value.storeIds, store.id] : value.storeIds.filter((id) => id !== store.id) }))} />{store.name}</label>)}</div></div><Button className="justify-self-start" type="submit">Create member</Button></form>
+        {editingTeamStores && <form className="space-y-3 rounded border p-3" onSubmit={saveTeamStoreAccess}><p className="font-medium">Store access for {editingTeamStores.name}</p><div className="flex flex-wrap gap-3">{stores.map((store) => <label key={store.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={teamStoreIds.includes(store.id)} onChange={(event) => setTeamStoreIds((value) => event.target.checked ? [...value, store.id] : value.filter((id) => id !== store.id))} />{store.name}</label>)}</div><div className="flex gap-2"><Button size="sm" type="submit">Save access</Button><Button size="sm" variant="outline" type="button" onClick={() => setEditingTeamStores(null)}>Cancel</Button></div></form>}
+        {resetTarget && <form className="space-y-3 rounded border p-3" onSubmit={resetTeamPassword}><p className="font-medium">Set a new password for {resetTarget.name}</p><Input aria-label="New member password" type="password" autoComplete="new-password" minLength={10} required value={resetPassword} onChange={(event) => setResetPassword(event.target.value)} /><div className="flex gap-2"><Button size="sm" type="submit">Reset password</Button><Button size="sm" variant="outline" type="button" onClick={() => setResetTarget(null)}>Cancel</Button></div></form>}
+      </CardContent></Card>}
         </TabsContent>
       </Tabs>
     </main></div>;
@@ -579,14 +745,17 @@ function Dashboard() {
   const [plans, setPlans] = useState<AdminPlan[]>([]);
   const [newPlan, setNewPlan] = useState({ code: "", name: "", maxStores: "", maxDevices: "" });
   const [createOpen, setCreateOpen] = useState(false);
-  const [newMerchant, setNewMerchant] = useState({ ownerName: "", businessName: "", slug: "", contactEmail: "", contactPhone: "", upiId: "" });
-  const [createdCredentials, setCreatedCredentials] = useState<{ merchantId: string; apiKey: string; webhookSecret: string; ownerEmail: string; temporaryPassword: string } | null>(null);
+  const [newMerchant, setNewMerchant] = useState({ ownerName: "", businessName: "", slug: "", contactEmail: "", contactPhone: "", upiId: "", ownerPassword: "" });
+  const [createdCredentials, setCreatedCredentials] = useState<{ merchantId: string; apiKey: string; webhookSecret: string; ownerEmail: string; ownerPassword: string } | null>(null);
   const [merchantUsers, setMerchantUsers] = useState<AdminMerchantUser[]>([]);
   const [merchantStores, setMerchantStores] = useState<StoreWithUpi[]>([]);
+  const [selectedAdminStoreId, setSelectedAdminStoreId] = useState("");
+  const [adminDailySummary, setAdminDailySummary] = useState<DailySummaryRow[]>([]);
   const [editingMerchantUser, setEditingMerchantUser] = useState<MerchantUserEdit | null>(null);
   const [savingMerchantUser, setSavingMerchantUser] = useState(false);
-  const [newUser, setNewUser] = useState({ name: "", email: "" });
+  const [newUser, setNewUser] = useState({ name: "", email: "", password: "" });
   const [newUserPassword, setNewUserPassword] = useState("");
+  const [resetAdminUserId, setResetAdminUserId] = useState("");
   const [newStoreName, setNewStoreName] = useState("");
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [paymentAmount, setPaymentAmount] = useState("1.00");
@@ -623,8 +792,24 @@ function Dashboard() {
     if (s.ok) setMerchantStores((s.data.stores || []).filter((store) => store.status === "ACTIVE"));
   }, [admin.token, admin.merchantId, admin.json]);
   useEffect(() => { loadMerchantUsers(); }, [loadMerchantUsers]);
-  // A temporary password belongs to the merchant it was created under.
-  useEffect(() => { setNewUserPassword(""); }, [admin.merchantId]);
+  useEffect(() => {
+    if (!merchantStores.some((store) => store.id === selectedAdminStoreId)) {
+      setSelectedAdminStoreId(merchantStores.find((store) => store.isDefault)?.id || merchantStores[0]?.id || "");
+    }
+  }, [merchantStores, selectedAdminStoreId]);
+  useEffect(() => {
+    if (!admin.token || !admin.merchantId || !selectedAdminStoreId) {
+      setAdminDailySummary([]);
+      return;
+    }
+    let active = true;
+    const query = new URLSearchParams({ merchantId: admin.merchantId, storeId: selectedAdminStoreId });
+    void admin.json<{ days?: DailySummaryRow[] }>(`/api/v1/admin/daily-summary?${query}`).then((response) => {
+      if (active && response.ok) setAdminDailySummary(response.data.days || []);
+    });
+    return () => { active = false; };
+  }, [admin.token, admin.merchantId, admin.json, selectedAdminStoreId]);
+  useEffect(() => { setNewUserPassword(""); setResetAdminUserId(""); }, [admin.merchantId]);
 
   function openMerchantUserEditor(user: AdminMerchantUser) {
     setEditingMerchantUser({
@@ -699,7 +884,7 @@ function Dashboard() {
 
   async function createMerchant(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const r = await admin.send<{ error?: string; merchant?: { id: string; businessName: string; slug: string; apiKey: string; webhookSecret: string; contactEmail: string; temporaryPassword: string } }>(
+    const r = await admin.send<{ error?: string; merchant?: { id: string; businessName: string; slug: string; apiKey: string; webhookSecret: string; contactEmail: string } }>(
       "POST",
       "/api/v1/admin/merchants",
       {
@@ -709,6 +894,7 @@ function Dashboard() {
         contactEmail: newMerchant.contactEmail.trim() || undefined,
         contactPhone: newMerchant.contactPhone.trim() || undefined,
         upiId: newMerchant.upiId.trim(),
+        ownerPassword: newMerchant.ownerPassword,
       },
     );
     if (!r.ok || !r.data.merchant) {
@@ -718,8 +904,8 @@ function Dashboard() {
     const added = r.data.merchant;
     setMerchants((current) => [...current, { id: added.id, businessName: added.businessName, slug: added.slug, status: "ACTIVE", verificationStatus: "UNVERIFIED", planCode: "starter" }]);
     admin.setMerchantId(added.id);
-    setCreatedCredentials({ merchantId: added.id, apiKey: added.apiKey, webhookSecret: added.webhookSecret, ownerEmail: added.contactEmail, temporaryPassword: added.temporaryPassword });
-    setNewMerchant({ ownerName: "", businessName: "", slug: "", contactEmail: "", contactPhone: "", upiId: "" });
+    setCreatedCredentials({ merchantId: added.id, apiKey: added.apiKey, webhookSecret: added.webhookSecret, ownerEmail: added.contactEmail, ownerPassword: newMerchant.ownerPassword });
+    setNewMerchant({ ownerName: "", businessName: "", slug: "", contactEmail: "", contactPhone: "", upiId: "", ownerPassword: "" });
     setCreateOpen(false);
     toast.success(`${added.businessName} is ready for payment setup`);
     reload();
@@ -728,13 +914,12 @@ function Dashboard() {
   async function addMerchantUser(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!admin.merchantId) return;
-    const r = await admin.send<{ error?: string; temporaryPassword?: string }>("POST", `/api/v1/admin/merchants/${encodeURIComponent(admin.merchantId)}/users`, newUser);
-    if (!r.ok || !r.data.temporaryPassword) {
+    const r = await admin.send<{ error?: string; user?: AdminMerchantUser }>("POST", `/api/v1/admin/merchants/${encodeURIComponent(admin.merchantId)}/users`, newUser);
+    if (!r.ok || !r.data.user) {
       toast.error(r.data.error || "Could not create merchant user");
       return;
     }
-    setNewUserPassword(r.data.temporaryPassword);
-    setNewUser({ name: "", email: "" });
+    setNewUser({ name: "", email: "", password: "" });
     loadMerchantUsers();
     toast.success("Merchant login created");
   }
@@ -761,12 +946,19 @@ function Dashboard() {
     await loadMerchantUsers();
   }
 
-  async function resetMerchantUserPassword(userId: string) {
-    if (!window.confirm("Reset this password? The user is signed out and their HPG devices disconnected.")) return;
-    const r = await admin.send<{ error?: string; temporaryPassword?: string }>("POST", `/api/v1/admin/merchant-users/${encodeURIComponent(userId)}/reset-password`);
-    if (!r.ok || !r.data.temporaryPassword) return toast.error(r.data.error || "Could not reset user password");
-    setNewUserPassword(r.data.temporaryPassword);
-    toast.success("Temporary password generated; the user must change it at sign-in");
+  function resetMerchantUserPassword(userId: string) {
+    setResetAdminUserId(userId);
+    setNewUserPassword("");
+  }
+
+  async function submitAdminUserPasswordReset(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!resetAdminUserId) return;
+    const r = await admin.send<{ error?: string }>("POST", `/api/v1/admin/merchant-users/${encodeURIComponent(resetAdminUserId)}/reset-password`, { password: newUserPassword });
+    if (!r.ok) return toast.error(r.data.error || "Could not reset user password");
+    setResetAdminUserId("");
+    setNewUserPassword("");
+    toast.success("Password reset; the user has been signed out");
   }
 
   async function updateMerchantLifecycle(merchantId: string, field: "status" | "verification", value: string) {
@@ -811,6 +1003,21 @@ function Dashboard() {
 
   function updatePlanDraft(code: string, updates: Partial<AdminPlan>) {
     setPlans((current) => current.map((plan) => plan.code === code ? { ...plan, ...updates } : plan));
+  }
+
+  async function exportAdminDailySummary() {
+    const query = new URLSearchParams({ merchantId: admin.merchantId, storeId: selectedAdminStoreId });
+    const response = await fetch(`/api/v1/admin/daily-summary.csv?${query}`, { headers: { Authorization: `Bearer ${admin.token}` } });
+    if (!response.ok) {
+      const data = await response.json();
+      return toast.error(data.error || "Could not export daily summary");
+    }
+    const url = URL.createObjectURL(await response.blob());
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `daily-summary-${merchantStores.find((store) => store.id === selectedAdminStoreId)?.slug || "store"}.csv`;
+    anchor.click();
+    URL.revokeObjectURL(url);
   }
 
   async function createPayment(event: React.FormEvent<HTMLFormElement>) {
@@ -870,7 +1077,7 @@ function Dashboard() {
 
   const sellingMode = merchant?.sellingMode || merchant?.branding?.sellingMode || "ONLINE";
   const hashTab = typeof window !== "undefined" ? window.location.hash.replace("#", "") : "";
-  const initial = ["operations", "storeSettings", "merchantUsers", "developerHub", "security"].includes(hashTab) ? hashTab : "operations";
+  const initial = ["operations", "reports", "storeSettings", "merchantUsers", "developerHub", "security"].includes(hashTab) ? hashTab : "operations";
 
   if (merchantSession) {
     return (
@@ -947,7 +1154,7 @@ function Dashboard() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Add a merchant</DialogTitle>
-            <DialogDescription>Create an isolated merchant profile, owner login, UPI receiving account, and API key.</DialogDescription>
+            <DialogDescription>Create an isolated merchant profile, owner login with a password you choose, UPI receiving account, and API key.</DialogDescription>
           </DialogHeader>
           <form className="space-y-3" onSubmit={createMerchant}>
             <div className="space-y-1.5"><Label htmlFor="merchant-owner-name">Full name</Label><Input id="merchant-owner-name" required pattern=".*\S.*" value={newMerchant.ownerName} onChange={(e) => setNewMerchant((v) => ({ ...v, ownerName: e.target.value }))} /></div>
@@ -958,6 +1165,7 @@ function Dashboard() {
               <div className="space-y-1.5"><Label htmlFor="merchant-email">Owner login email</Label><Input id="merchant-email" type="email" required value={newMerchant.contactEmail} onChange={(e) => setNewMerchant((v) => ({ ...v, contactEmail: e.target.value }))} /></div>
               <div className="space-y-1.5"><Label htmlFor="merchant-phone">Mobile number</Label><Input id="merchant-phone" type="tel" required pattern="(\+91)?[6-9][0-9]{9}" title="10-digit Indian mobile number, with or without +91" value={newMerchant.contactPhone} onChange={(e) => setNewMerchant((v) => ({ ...v, contactPhone: e.target.value }))} /></div>
             </div>
+            <div className="space-y-1.5"><Label htmlFor="merchant-owner-password">Owner password (10+ characters)</Label><Input id="merchant-owner-password" type="password" autoComplete="new-password" minLength={10} required value={newMerchant.ownerPassword} onChange={(e) => setNewMerchant((v) => ({ ...v, ownerPassword: e.target.value }))} /></div>
             <DialogFooter><Button type="submit">Create merchant</Button></DialogFooter>
           </form>
         </DialogContent>
@@ -966,12 +1174,12 @@ function Dashboard() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Save merchant credentials</DialogTitle>
-            <DialogDescription>Save the owner login and API credentials now. The temporary password must be changed after first sign-in.</DialogDescription>
+            <DialogDescription>Save the owner login and API credentials now. The password below is the one you entered for the owner.</DialogDescription>
           </DialogHeader>
           {createdCredentials && <div className="space-y-3 break-all text-sm">
             <div><Label>Merchant ID / publishable identifier</Label><p className="rounded bg-muted p-2 font-mono">{createdCredentials.merchantId}</p></div>
             <div><Label>Owner login</Label><p className="rounded bg-muted p-2 font-mono">{createdCredentials.ownerEmail}</p></div>
-            <div><Label>Temporary password</Label><p className="rounded bg-muted p-2 font-mono">{createdCredentials.temporaryPassword}</p></div>
+            <div><Label>Owner password</Label><p className="rounded bg-muted p-2 font-mono">{createdCredentials.ownerPassword}</p></div>
             <div><Label>Secret API key</Label><p className="rounded bg-muted p-2 font-mono">{createdCredentials.apiKey}</p></div>
             <div><Label>Webhook signing secret</Label><p className="rounded bg-muted p-2 font-mono">{createdCredentials.webhookSecret}</p></div>
           </div>}
@@ -1060,6 +1268,7 @@ function Dashboard() {
           <Tabs defaultValue={initial} onValueChange={(v) => { try { history.replaceState(null, "", `#${v}`); } catch {} }}>
             <TabsList className="mb-4 flex-wrap">
               <TabsTrigger value="operations">Operations</TabsTrigger>
+              <TabsTrigger value="reports">Daily summary</TabsTrigger>
               <TabsTrigger value="storeSettings">Store settings</TabsTrigger>
               <TabsTrigger value="merchantUsers">Merchant users</TabsTrigger>
               <TabsTrigger value="developerHub">Developer hub</TabsTrigger>
@@ -1067,6 +1276,19 @@ function Dashboard() {
             </TabsList>
             <TabsContent value="operations">
               <Operations sellingMode={sellingMode} />
+            </TabsContent>
+            <TabsContent value="reports" className="space-y-4">
+              <Card>
+                <CardHeader className="flex flex-row items-start justify-between gap-3">
+                  <div><CardTitle className="text-base">Daily summary</CardTitle><CardDescription>Last 30 days by Indian Standard Time; received totals follow the dashboard’s received-payment rule.</CardDescription></div>
+                  <Button type="button" variant="outline" onClick={() => void exportAdminDailySummary()} disabled={!selectedAdminStoreId}>Download CSV</Button>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="space-y-1.5"><Label htmlFor="admin-summary-store">Store</Label><select id="admin-summary-store" className="h-10 w-full rounded-md border bg-background px-3 text-sm sm:w-auto sm:min-w-56" value={selectedAdminStoreId} onChange={(event) => setSelectedAdminStoreId(event.target.value)}>{merchantStores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select></div>
+                  {adminDailySummary.map((day) => <div key={day.day} className="grid gap-1 rounded border p-3 text-sm sm:grid-cols-[1fr_1fr_1fr]"><span className="font-medium">{day.day} (IST)</span><span>Received: {day.receivedCount} · ₹{formatPaise(day.receivedAmountPaise)}</span><span className="text-amber-700">Needs review: {day.reviewCount} · ₹{formatPaise(day.reviewAmountPaise)}</span></div>)}
+                  {!adminDailySummary.length && <p className="text-sm text-muted-foreground">No summary data for the selected store.</p>}
+                </CardContent>
+              </Card>
             </TabsContent>
             <TabsContent value="storeSettings">
               <StoreSettings merchant={merchant} reload={reload} />
@@ -1138,17 +1360,18 @@ function Dashboard() {
               <Card>
                 <CardHeader>
                   <CardTitle className="text-base">Users for {merchant?.businessName || "selected merchant"}</CardTitle>
-                  <CardDescription>Manage identity, role, and store access. New users receive access to the default store and must change their temporary password at first sign-in.</CardDescription>
+                  <CardDescription>Manage identity, role, and store access. Passwords are set directly by the administrator.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   {merchantUsers.map((user) => <div key={user.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3 text-sm"><div><p className="font-medium">{user.name} <span className="text-muted-foreground">· {user.role}</span></p><p className="text-muted-foreground">{user.email} · {user.status}{user.role === "OWNER" ? " · All active stores" : ` · ${(user.storeIds || []).length} stores`}</p></div><div className="flex flex-wrap gap-2">{user.status !== "DELETED" && <Button size="sm" variant="outline" onClick={() => openMerchantUserEditor(user)}><Pencil className="mr-2 size-4" />Edit</Button>}{user.status === "ACTIVE" && <Button size="sm" variant="outline" onClick={() => resetMerchantUserPassword(user.id)}>Reset password</Button>}{user.status === "ACTIVE" && <Button size="sm" variant="outline" onClick={() => setMerchantUserEnabled(user, false)}>Disable</Button>}{user.status === "DISABLED" && <Button size="sm" variant="outline" onClick={() => setMerchantUserEnabled(user, true)}>Enable</Button>}{user.status !== "DELETED" && <Button size="sm" variant="outline" className="text-destructive" onClick={() => deleteMerchantUser(user)}>Delete</Button>}</div></div>)}
                   {!merchantUsers.length && <p className="text-sm text-muted-foreground">No merchant users have been created for this merchant.</p>}
-                  <form className="grid gap-3 border-t pt-4 sm:grid-cols-[1fr_1fr_auto]" onSubmit={addMerchantUser}>
+                  <form className="grid gap-3 border-t pt-4 sm:grid-cols-[1fr_1fr_1fr_auto]" onSubmit={addMerchantUser}>
                     <div className="space-y-1.5"><Label htmlFor="merchant-user-name">User name</Label><Input id="merchant-user-name" required value={newUser.name} onChange={(e) => setNewUser((v) => ({ ...v, name: e.target.value }))} /></div>
                     <div className="space-y-1.5"><Label htmlFor="merchant-user-email">User email</Label><Input id="merchant-user-email" type="email" required value={newUser.email} onChange={(e) => setNewUser((v) => ({ ...v, email: e.target.value }))} /></div>
+                    <div className="space-y-1.5"><Label htmlFor="merchant-user-password">Password (10+ characters)</Label><Input id="merchant-user-password" type="password" autoComplete="new-password" minLength={10} required value={newUser.password} onChange={(e) => setNewUser((v) => ({ ...v, password: e.target.value }))} /></div>
                     <div className="flex items-end"><Button type="submit">Add user</Button></div>
                   </form>
-                  {newUserPassword && <div className="rounded-md border bg-muted p-3 text-sm"><p className="font-medium">Temporary password — copy it now</p><code className="break-all">{newUserPassword}</code><Button size="sm" variant="ghost" onClick={() => setNewUserPassword("")}>Hide</Button></div>}
+                  {resetAdminUserId && <form className="space-y-2 rounded-md border p-3" onSubmit={submitAdminUserPasswordReset}><Label htmlFor="admin-reset-password">New password (10+ characters)</Label><Input id="admin-reset-password" type="password" autoComplete="new-password" minLength={10} required value={newUserPassword} onChange={(event) => setNewUserPassword(event.target.value)} /><div className="flex gap-2"><Button size="sm" type="submit">Set password</Button><Button size="sm" variant="outline" type="button" onClick={() => setResetAdminUserId("")}>Cancel</Button></div></form>}
                 </CardContent>
               </Card>
             </TabsContent>

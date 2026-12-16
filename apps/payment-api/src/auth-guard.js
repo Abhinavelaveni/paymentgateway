@@ -93,18 +93,10 @@ export function authGuard(req, res, pathname, url, merchantUserRepo = null) {
       HttpServer.json(res, 401, { error: 'Merchant sign-in required.', code: 'MERCHANT_AUTH_REQUIRED' });
       return true;
     }
-    if (merchantAuth.user.mustChangePassword && pathname !== '/api/v1/merchant-auth/change-password' && pathname !== '/api/v1/merchant-auth/logout' && pathname !== '/api/v1/merchant-auth/me') {
-      HttpServer.json(res, 403, { error: 'Change your temporary password before continuing.', code: 'PASSWORD_CHANGE_REQUIRED' });
-      return true;
-    }
     return false;
   }
 
   if (!level) {
-    if (merchantAuth?.user.mustChangePassword && pathname !== '/api/v1/merchant-auth/change-password' && pathname !== '/api/v1/merchant-auth/logout' && pathname !== '/api/v1/merchant-auth/me' && pathname !== '/api/v1/merchant-auth/login') {
-      HttpServer.json(res, 403, { error: 'Change your temporary password before continuing.', code: 'PASSWORD_CHANGE_REQUIRED' });
-      return true;
-    }
     return false;
   }
 

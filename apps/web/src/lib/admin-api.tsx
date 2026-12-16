@@ -30,7 +30,7 @@ function readMerchantId(): string {
 
 export function isProtectedPath(url: string) {
   return (
-    (/\/api\/v1\/admin\//.test(url) || /\/api\/v1\/payments(?:\/|$)/.test(url) || /\/api\/services/.test(url) || /\/api\/admin\/tickets/.test(url) || /\/api\/logs\/stream/.test(url) || /\/api\/v1\/orders\/.+\/cod/.test(url)) &&
+    (/\/api\/v1\/admin\//.test(url) || /\/api\/v1\/payments(?:\/|$)/.test(url) || /\/api\/services/.test(url) || /\/api\/admin\/tickets/.test(url) || /\/api\/logs\/stream/.test(url)) &&
     !/\/admin\/sms-gateway\/download-apk/.test(url)
   );
 }

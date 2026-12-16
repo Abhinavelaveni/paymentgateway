@@ -3,6 +3,18 @@ import { PaymentSessionRepository } from '@HPG/db';
 import { generateHmac, toRupeesString, orderAmountPaise, validateOutboundWebhookUrl } from '@HPG/common';
 import { toPublicOutcome, isDispatchableOutcome, isTerminalStatus, settlementStateFor } from './state-machine.js';
 
+function isReceived(status, method) {
+  return ['SUCCESS', 'OBSERVED_SUCCESS', 'RECONCILED'].includes(status) && method !== 'COD';
+}
+
+function paymentExplanation(payment, webhookConfigured, attemptSuccessful) {
+  if (payment.status === 'MANUAL_REVIEW') return 'Waiting for review';
+  if (!isReceived(payment.status, payment.method)) return 'Payment not confirmed yet';
+  if (!webhookConfigured) return 'No webhook URL set';
+  if (attemptSuccessful === false) return 'Delivery failed';
+  return null;
+}
+
 export class WebhookEngine {
   /**
    * @param {{
@@ -16,6 +28,61 @@ export class WebhookEngine {
     this.merchantRepo = options.merchantRepo;
     this.sessionRepo = options.sessionRepo || new PaymentSessionRepository(this.db);
     this.maxRetries = Math.max(2, Math.min(20, Number(options.maxRetries) || 5));
+  }
+
+  listDeliveries({ merchantId = '', storeId = '', limit = 500 } = {}) {
+    const params = [];
+    const filters = [];
+    if (merchantId) {
+      filters.push('ps.merchant_id = ?');
+      params.push(merchantId);
+    }
+    if (storeId) {
+      filters.push('ps.store_id = ?');
+      params.push(storeId);
+    }
+    const where = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
+    params.push(Math.max(1, Math.min(1000, Number(limit) || 500)));
+    const rows = this.db.query(`
+      SELECT ps.id AS payment_id, ps.merchant_id, ps.order_id, ps.status AS payment_status, ps.method,
+             ps.store_id, ps.created_at AS payment_created_at,
+             d.id AS delivery_id, d.event_type, d.created_at AS delivery_created_at,
+             d.attempt_count, d.response_status AS last_status, d.is_successful AS last_success,
+             a.attempt_number, a.attempted_at, a.response_status, a.response_error, a.is_successful,
+             CASE WHEN m.webhook_url IS NULL OR m.webhook_url = '' THEN 0 ELSE 1 END AS webhook_configured
+      FROM payment_sessions ps
+      JOIN merchants m ON m.id = ps.merchant_id
+      LEFT JOIN webhook_deliveries d ON d.payment_id = ps.id AND d.merchant_id = ps.merchant_id
+      LEFT JOIN webhook_delivery_attempts a ON a.delivery_id = d.id
+      ${where}
+      ORDER BY COALESCE(a.attempted_at, d.created_at, ps.created_at) DESC
+      LIMIT ?
+    `, params);
+    return rows.map((row) => {
+      const state = row.is_successful == null ? row.last_success : row.is_successful;
+      const successful = state == null ? null : Boolean(state);
+      return {
+        deliveryId: row.delivery_id || null,
+        merchantId: row.merchant_id,
+        paymentId: row.payment_id,
+        orderId: row.order_id,
+        storeId: row.store_id,
+        event: row.event_type || null,
+        time: row.attempted_at || row.delivery_created_at || row.payment_created_at,
+        attemptNumber: row.attempt_number == null ? (row.delivery_id ? Number(row.attempt_count || 1) : null) : Number(row.attempt_number),
+        httpStatus: row.response_status == null ? row.last_status : row.response_status,
+        error: successful === false
+          ? (row.response_error || (row.last_status ? `HTTP ${row.last_status}` : 'Delivery failed'))
+          : null,
+        deliveryState: successful === true ? 'DELIVERED' : successful === false ? 'FAILED' : 'NOT_SENT',
+        paymentStatus: row.payment_status,
+        explanation: paymentExplanation(
+          { status: row.payment_status, method: row.method },
+          Boolean(row.webhook_configured),
+          successful
+        )
+      };
+    });
   }
 
   /**
@@ -246,6 +313,25 @@ export class WebhookEngine {
       return { delivered: Boolean(existing.is_successful), deliveryId: existing.id, status: existing.response_status, error: existing.is_successful ? undefined : existing.response_body };
     }
 
+    const activeDeliveryId = existingPending ? existingPending.id : deliveryId;
+    const attempt = this.db.transaction(() => {
+      const row = this.db.queryOne('SELECT attempt_count FROM webhook_deliveries WHERE id = ?', [activeDeliveryId]);
+      if (!row) return null;
+      const attemptNumber = Number(row.attempt_count || 0) + 1;
+      const attemptId = crypto.randomUUID();
+      this.db.execute(`
+        UPDATE webhook_deliveries SET attempt_count = ?, next_retry_at = ?
+        WHERE id = ?
+      `, [attemptNumber, new Date(Date.now() + 60000).toISOString(), activeDeliveryId]);
+      this.db.execute(`
+        INSERT INTO webhook_delivery_attempts (
+          id, delivery_id, attempt_number, attempt_type, attempted_at
+        ) VALUES (?, ?, ?, 'AUTOMATIC', ?)
+      `, [attemptId, activeDeliveryId, attemptNumber, new Date().toISOString()]);
+      return { id: attemptId, attemptNumber };
+    });
+    if (!attempt) return { delivered: false, deliveryId: activeDeliveryId, error: 'Delivery record could not be claimed.' };
+
     let responseStatus = null;
     let responseBody = null;
     let isSuccessful = false;
@@ -275,7 +361,6 @@ export class WebhookEngine {
       UPDATE webhook_deliveries
       SET response_status = ?,
           response_body = ?,
-          attempt_count = MAX(1, attempt_count + 1),
           is_successful = ?,
           next_retry_at = ?
       WHERE id = ?
@@ -286,12 +371,160 @@ export class WebhookEngine {
       nextRetryAt,
       existingPending ? existingPending.id : deliveryId
     ]);
+    this.db.execute(`
+      UPDATE webhook_delivery_attempts
+      SET completed_at = ?, response_status = ?, response_error = ?, is_successful = ?
+      WHERE id = ?
+    `, [
+      new Date().toISOString(),
+      responseStatus,
+      isSuccessful ? null : (responseStatus ? `HTTP ${responseStatus}` : 'Network error'),
+      isSuccessful ? 1 : 0,
+      attempt.id
+    ]);
 
     return {
       delivered: isSuccessful,
       deliveryId,
       status: responseStatus,
       error: isSuccessful ? undefined : responseBody
+    };
+  }
+
+  /**
+   * Resends the exact persisted payload without changing the related payment.
+   * A manual attempt is limited to three per actor per rolling minute.
+   */
+  async resend(deliveryId, actor) {
+    const actorType = String(actor?.type || 'ADMIN');
+    const actorId = String(actor?.id || actorType);
+    const now = new Date();
+    const started = this.db.transaction(() => {
+      const recent = Number(this.db.queryOne(`
+        SELECT COUNT(*) AS count FROM webhook_delivery_attempts
+        WHERE attempt_type = 'MANUAL' AND actor_type = ? AND actor_id = ? AND attempted_at >= ?
+      `, [actorType, actorId, new Date(now.getTime() - 60000).toISOString()])?.count || 0);
+      if (recent >= 3) return { rateLimited: true };
+
+      const delivery = this.db.queryOne('SELECT * FROM webhook_deliveries WHERE id = ?', [deliveryId]);
+      if (!delivery) return { notFound: true };
+      if (this.db.queryOne(
+        'SELECT 1 FROM webhook_delivery_attempts WHERE delivery_id = ? AND completed_at IS NULL LIMIT 1',
+        [deliveryId]
+      )) return { inFlight: true };
+
+      const attemptNumber = Number(delivery.attempt_count || 0) + 1;
+      const attemptId = crypto.randomUUID();
+      this.db.execute(`
+        INSERT INTO webhook_delivery_attempts (
+          id, delivery_id, attempt_number, attempt_type, actor_type, actor_id, attempted_at
+        ) VALUES (?, ?, ?, 'MANUAL', ?, ?, ?)
+      `, [attemptId, deliveryId, attemptNumber, actorType, actorId, now.toISOString()]);
+      this.db.execute(`
+        UPDATE webhook_deliveries SET attempt_count = ?, next_retry_at = ?
+        WHERE id = ?
+      `, [attemptNumber, new Date(now.getTime() + 60000).toISOString(), deliveryId]);
+      return { delivery, attemptId };
+    });
+
+    if (started.rateLimited) return { rateLimited: true };
+    if (started.notFound) return { notFound: true };
+    if (started.inFlight) return { inFlight: true };
+
+    const { delivery, attemptId } = started;
+    const merchant = this.merchantRepo.findById(delivery.merchant_id);
+    let responseStatus = null;
+    let responseBody = null;
+    let isSuccessful = false;
+    let failureReason = '';
+
+    if (!merchant?.webhookSecret) {
+      failureReason = 'Webhook signing secret is unavailable.';
+    } else {
+      const endpointCheck = validateOutboundWebhookUrl(delivery.endpoint_url);
+      if (!endpointCheck.valid) {
+        failureReason = `Webhook delivery blocked: ${endpointCheck.error}`;
+      } else {
+        // Compute both signatures over the unchanged stored payload bytes.
+        const signature = generateHmac(delivery.payload, merchant.webhookSecret);
+        const timestampedSignaturePrefix = (() => {
+          try {
+            const event = JSON.parse(delivery.payload);
+            return event.timestamp === undefined || event.timestamp === null ? null : String(event.timestamp);
+          } catch {
+            return null;
+          }
+        })();
+        if (timestampedSignaturePrefix === null) {
+          failureReason = 'Stored webhook event is malformed.';
+        } else {
+          const timestampedSignature = generateHmac(`${timestampedSignaturePrefix}.${delivery.payload}`, merchant.webhookSecret);
+          let storedDeliveryId = delivery.id;
+          try {
+            const event = JSON.parse(delivery.payload);
+            if (event.deliveryId) storedDeliveryId = String(event.deliveryId);
+          } catch {
+            failureReason = 'Stored webhook event is malformed.';
+          }
+          if (!failureReason) {
+            try {
+              const response = await fetch(endpointCheck.url.toString(), {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'X-Gateway-Event': delivery.event_type,
+                  'X-Gateway-Signature': `sha256=${signature}`,
+                  'X-Gateway-Signature-V2': `sha256=${timestampedSignature}`,
+                  'X-Gateway-Delivery-Id': storedDeliveryId,
+                  'X-Gateway-Timestamp': timestampedSignaturePrefix
+                },
+                body: delivery.payload,
+                redirect: 'manual',
+                signal: AbortSignal.timeout(10000)
+              });
+              responseStatus = response.status;
+              responseBody = (await response.text()).substring(0, 1000);
+              isSuccessful = response.ok;
+              if (!isSuccessful) failureReason = `HTTP ${responseStatus}`;
+            } catch {
+              failureReason = 'Network error';
+            }
+          }
+        }
+      }
+    }
+
+    const completedAt = new Date().toISOString();
+    this.db.transaction(() => {
+      this.db.execute(`
+        UPDATE webhook_deliveries
+        SET response_status = ?, response_body = ?, is_successful = ?, next_retry_at = ?
+        WHERE id = ?
+      `, [
+        responseStatus,
+        responseBody || failureReason || null,
+        isSuccessful ? 1 : 0,
+        isSuccessful ? null : new Date(Date.now() + 5000).toISOString(),
+        delivery.id
+      ]);
+      this.db.execute(`
+        UPDATE webhook_delivery_attempts
+        SET completed_at = ?, response_status = ?, response_error = ?, is_successful = ?
+        WHERE id = ?
+      `, [
+        completedAt,
+        responseStatus,
+        isSuccessful ? null : failureReason,
+        isSuccessful ? 1 : 0,
+        attemptId
+      ]);
+    });
+
+    return {
+      delivered: isSuccessful,
+      deliveryId: delivery.id,
+      status: responseStatus,
+      error: isSuccessful ? undefined : failureReason
     };
   }
 
@@ -335,12 +568,12 @@ export class WebhookEngine {
     let recoveredCount = 0;
 
     if (resetInFlight) {
-      // Any row with attempt_count = 0 and response_status IS NULL was in-flight when the previous process died.
+      // An attempt is counted before fetch(), so an interrupted request has no response yet.
       // Reset its next_retry_at to now so retryPending() claims it immediately on boot.
       const res = this.db.execute(`
         UPDATE webhook_deliveries
         SET next_retry_at = ?
-        WHERE is_successful = 0 AND attempt_count = 0 AND response_status IS NULL
+        WHERE is_successful = 0 AND response_status IS NULL AND response_body IS NULL
       `, [nowIso]);
       recoveredCount += Number(res?.changes || 0);
     }
@@ -421,11 +654,20 @@ export class WebhookEngine {
       // Lock claimed items by setting next_retry_at 60 seconds into the future
       const claimLockIso = new Date(Date.now() + 60000).toISOString();
       for (const item of pending) {
+        const attemptNumber = Number(item.attempt_count || 0) + 1;
+        const attemptId = crypto.randomUUID();
         this.db.execute(`
           UPDATE webhook_deliveries
-          SET next_retry_at = ?, attempt_count = attempt_count + 1
+          SET next_retry_at = ?, attempt_count = ?
           WHERE id = ?
-        `, [claimLockIso, item.id]);
+        `, [claimLockIso, attemptNumber, item.id]);
+        this.db.execute(`
+          INSERT INTO webhook_delivery_attempts (
+            id, delivery_id, attempt_number, attempt_type, attempted_at
+          ) VALUES (?, ?, ?, 'AUTOMATIC', ?)
+        `, [attemptId, item.id, attemptNumber, nowIso]);
+        item.attemptId = attemptId;
+        item.attemptNumber = attemptNumber;
       }
 
       return pending;
@@ -439,22 +681,34 @@ export class WebhookEngine {
     for (const item of claimed) {
       const merchant = this.merchantRepo.findById(item.merchant_id);
       if (!merchant || !merchant.webhookSecret || !item.endpoint_url) {
+        const error = 'Missing merchant or webhookSecret';
         this.db.execute(`
           UPDATE webhook_deliveries
-          SET is_successful = 0, next_retry_at = NULL, response_body = 'Missing merchant or webhookSecret'
+          SET is_successful = 0, next_retry_at = NULL, response_body = ?
           WHERE id = ?
-        `, [item.id]);
+        `, [error, item.id]);
+        this.db.execute(`
+          UPDATE webhook_delivery_attempts
+          SET completed_at = ?, response_error = ?, is_successful = 0
+          WHERE id = ?
+        `, [new Date().toISOString(), error, item.attemptId]);
         continue;
       }
 
       // Re-validate the stored endpoint before every retry (SSRF guard).
       const retryEndpoint = validateOutboundWebhookUrl(item.endpoint_url);
       if (!retryEndpoint.valid) {
+        const error = `SSRF blocked: ${retryEndpoint.error}`;
         this.db.execute(`
           UPDATE webhook_deliveries
           SET is_successful = 0, next_retry_at = NULL, response_body = ?
           WHERE id = ?
-        `, [`SSRF blocked: ${retryEndpoint.error}`, item.id]);
+        `, [error, item.id]);
+        this.db.execute(`
+          UPDATE webhook_delivery_attempts
+          SET completed_at = ?, response_error = ?, is_successful = 0
+          WHERE id = ?
+        `, [new Date().toISOString(), error, item.attemptId]);
         continue;
       }
 
@@ -504,7 +758,7 @@ export class WebhookEngine {
         respBody = err.message;
       }
 
-      const nextAttempt = item.attempt_count + 1; // item.attempt_count was already incremented during claim
+      const nextAttempt = item.attemptNumber;
       const nextRetryDelay = backoffs[Math.min(nextAttempt - 1, backoffs.length - 1)];
       const nextRetryAt = isSuccess || nextAttempt >= this.maxRetries
         ? null
@@ -515,6 +769,17 @@ export class WebhookEngine {
         SET is_successful = ?, response_status = ?, response_body = ?, next_retry_at = ?
         WHERE id = ?
       `, [isSuccess ? 1 : 0, respStatus, respBody, nextRetryAt, item.id]);
+      this.db.execute(`
+        UPDATE webhook_delivery_attempts
+        SET completed_at = ?, response_status = ?, response_error = ?, is_successful = ?
+        WHERE id = ?
+      `, [
+        new Date().toISOString(),
+        respStatus,
+        isSuccess ? null : (respStatus ? `HTTP ${respStatus}` : 'Network error'),
+        isSuccess ? 1 : 0,
+        item.attemptId
+      ]);
 
       results.push({ id: item.id, success: isSuccess, attempt: nextAttempt });
     }

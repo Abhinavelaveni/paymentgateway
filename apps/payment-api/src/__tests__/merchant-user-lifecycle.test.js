@@ -19,9 +19,9 @@ it('merchant user lifecycle: disable, enable, delete, re-add, and owner team sco
   };
   const admin = (method, path, body) => send(authFetch, method, path, body);
   try {
-    const shop = (await admin('POST', '/admin/merchants', { businessName: 'Life Shop', contactEmail: 'owner@life.example' })).body.merchant;
-    const other = (await admin('POST', '/admin/merchants', { businessName: 'Other Shop', contactEmail: 'owner@other.example' })).body.merchant;
-    const add = () => admin('POST', `/admin/merchants/${shop.id}/users`, { name: 'Staff', email: 'staff@life.example' });
+    const shop = (await admin('POST', '/admin/merchants', { businessName: 'Life Shop', contactEmail: 'owner@life.example', ownerPassword: 'OwnerPassword1!' })).body.merchant;
+    const other = (await admin('POST', '/admin/merchants', { businessName: 'Other Shop', contactEmail: 'owner@other.example', ownerPassword: 'OwnerPassword1!' })).body.merchant;
+    const add = () => admin('POST', `/admin/merchants/${shop.id}/users`, { name: 'Staff', email: 'staff@life.example', password: 'MemberPassword1!' });
     const staff = (await add()).body.user;
 
     // Sole owner cannot be locked out.
@@ -37,7 +37,9 @@ it('merchant user lifecycle: disable, enable, delete, re-add, and owner team sco
     const portal = (method, path) => send(fetch, method, path, undefined, owner);
     assert.equal((await portal('POST', `/merchant/users/${other.ownerUser.id}/reset-password`)).status, 404);
     assert.equal((await portal('POST', `/merchant/users/${shop.ownerUser.id}/disable`)).status, 403);
-    assert.ok((await portal('POST', `/merchant/users/${staff.id}/reset-password`)).body.temporaryPassword);
+    const reset = await send(fetch, 'POST', `/merchant/users/${staff.id}/reset-password`, { password: 'ResetPassword1!' }, owner);
+    assert.equal(reset.status, 200);
+    assert.equal(users.verifyCredentials('staff@life.example', 'ResetPassword1!').mustChangePassword, false);
     assert.equal((await portal('POST', `/merchant/users/${staff.id}/disable`)).status, 200);
     assert.equal((await portal('POST', `/merchant/users/${staff.id}/enable`)).status, 200);
     assert.equal((await portal('DELETE', `/merchant/users/${staff.id}`)).status, 200);

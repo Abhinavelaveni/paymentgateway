@@ -52,7 +52,6 @@ export function Operations({ sellingMode }: { sellingMode: string }) {
   const [payments, setPayments] = useState<AdminPayment[]>([]);
   const [slot, setSlot] = useState<Slot | null>(null);
   const [queue, setQueue] = useState<QueueRow[]>([]);
-  const [cod, setCod] = useState<any[]>([]);
   const [tick, setTick] = useState(0);
   const [filter, setFilter] = useState("");
 
@@ -64,11 +63,7 @@ export function Operations({ sellingMode }: { sellingMode: string }) {
       setQueue(q.data.queue ?? []);
     }
     if (p.ok) setPayments(p.data.payments ?? []);
-    if (sellingMode === "ONLINE") {
-      const c = await admin.json<{ codOrders?: any[] }>("/api/v1/admin/cod-orders");
-      if (c.ok) setCod(c.data.codOrders ?? []);
-    }
-  }, [admin, sellingMode]);
+  }, [admin]);
 
   usePolling(refresh, 4000, Boolean(admin.token));
 
@@ -238,50 +233,7 @@ export function Operations({ sellingMode }: { sellingMode: string }) {
         </TabsContent>
 
         <TabsContent value="counter">
-          {sellingMode === "ONLINE" ? (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Cash on Delivery orders</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Order</TableHead>
-                      <TableHead>Payment</TableHead>
-                      <TableHead>Amount</TableHead>
-                      <TableHead>Customer</TableHead>
-                      <TableHead>Phone</TableHead>
-                      <TableHead>Placed</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {cod.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={6} className="text-center text-muted-foreground">
-                          No Cash on Delivery orders placed yet.
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      cod.map((o) => (
-                        <TableRow key={o.paymentId}>
-                          <TableCell className="font-medium">Order #{o.orderId}</TableCell>
-                          <TableCell>
-                            <code className="text-xs">{String(o.paymentId).slice(0, 16)}…</code>
-                          </TableCell>
-                          <TableCell className="font-semibold">{rupees(o.amountPaise)}</TableCell>
-                          <TableCell>{o.customerName || "Customer"}</TableCell>
-                          <TableCell>{o.customerPhone || "-"}</TableCell>
-                          <TableCell>{new Date(o.placedAt).toLocaleTimeString()}</TableCell>
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-          ) : (
-            <Card>
+          <Card>
               <CardHeader>
                 <CardTitle className="text-base">Counter desk (POS cashier)</CardTitle>
               </CardHeader>
@@ -331,7 +283,6 @@ export function Operations({ sellingMode }: { sellingMode: string }) {
                 </Table>
               </CardContent>
             </Card>
-          )}
         </TabsContent>
 
         <TabsContent value="ledger">
@@ -373,7 +324,7 @@ export function Operations({ sellingMode }: { sellingMode: string }) {
                             <code className="text-xs">{p.id}</code>
                           </TableCell>
                           <TableCell>{rupees(p.amountPaise)}</TableCell>
-                          <TableCell>{p.method}</TableCell>
+                          <TableCell>{p.method === "COD" ? "Legacy order" : p.method}</TableCell>
                           <TableCell>
                             <StatusBadge status={p.status} />
                           </TableCell>

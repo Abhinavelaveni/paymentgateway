@@ -4,6 +4,8 @@ import { bearerToken, createAdminSession, endAdminSession, endAdminSessions } fr
 import { PaymentStatus, PaymentMethod, SellingMode, AuditActorType, isValidVpa, isValidEmail, hashPassword, verifyPassword, toRupeesString, deriveCloudflareRoutes, resolveRuntimeUrls, resolveGmailRedirectUri, createOAuthState, validateOutboundWebhookUrl } from '@HPG/common';
 import { PaymentVerificationPipeline } from '@HPG/core';
 import { globalTunnelManager } from '../services/tunnel-manager.js';
+import { observerOnlineWindowSeconds } from './checkout.routes.js';
+import { csvCell, dailySummary } from './merchant-portal.routes.js';
 
 function resolveSellingModeAndMethods(body, currentBranding = {}) {
   const inputBranding = body.branding || {};
@@ -61,7 +63,6 @@ function resolveSellingModeAndMethods(body, currentBranding = {}) {
   return {
     sellingMode,
     enabledPaymentMethods: sanitized,
-    codEnabled: false,
     cashEnabled: sanitized.includes(PaymentMethod.CASH_COUNTER) || (sellingMode !== SellingMode.OFFLINE ? cashOn : false),
     cardEnabled: sanitized.includes(PaymentMethod.CARD_COUNTER) || (sellingMode !== SellingMode.OFFLINE ? cardOn : false)
   };
@@ -356,7 +357,7 @@ export function registerAdminRoutes(server, ctx) {
 
     const androidHealth = devices.map(d => {
       const lastSeen = d.last_heartbeat_at ? new Date(d.last_heartbeat_at).getTime() : 0;
-      const isConnected = (now - lastSeen) < 180000; // Connected if heartbeat within 3 mins
+      const isConnected = Boolean(d.is_active) && (now - lastSeen) <= observerOnlineWindowSeconds() * 1000;
       return {
         id: d.id,
         name: d.device_name,
@@ -436,6 +437,49 @@ export function registerAdminRoutes(server, ctx) {
         completedAt: p.completedAt
       }))
     });
+  });
+
+  server.get('/api/v1/admin/daily-summary', async (req, res) => {
+    const merchantId = String(req.query.merchantId || '');
+    const storeId = String(req.query.storeId || '');
+    const merchant = ctx.merchantRepo.findById(merchantId);
+    if (!merchant) {
+      HttpServer.json(res, 404, { error: 'Merchant not found.' });
+      return;
+    }
+    const store = ctx.storeRepo.findById(storeId, merchantId);
+    if (!store || store.status !== 'ACTIVE') {
+      HttpServer.json(res, 404, { error: 'Store not found.' });
+      return;
+    }
+    HttpServer.json(res, 200, { merchantId, storeId, days: dailySummary(ctx.db, merchantId, storeId) });
+  });
+
+  server.get('/api/v1/admin/daily-summary.csv', async (req, res) => {
+    const merchantId = String(req.query.merchantId || '');
+    const storeId = String(req.query.storeId || '');
+    const merchant = ctx.merchantRepo.findById(merchantId);
+    if (!merchant) {
+      HttpServer.json(res, 404, { error: 'Merchant not found.' });
+      return;
+    }
+    const store = ctx.storeRepo.findById(storeId, merchantId);
+    if (!store || store.status !== 'ACTIVE') {
+      HttpServer.json(res, 404, { error: 'Store not found.' });
+      return;
+    }
+    const days = dailySummary(ctx.db, merchantId, storeId);
+    const rows = [
+      ['day_ist', 'received_count', 'received_amount_paise', 'review_count', 'review_amount_paise'],
+      ...days.map((day) => [day.day, day.receivedCount, day.receivedAmountPaise, day.reviewCount, day.reviewAmountPaise])
+    ];
+    const csv = rows.map((row) => row.map(csvCell).join(',')).join('\r\n');
+    res.writeHead(200, {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="daily-summary-${store.slug}.csv"`,
+      'Cache-Control': 'no-store'
+    });
+    res.end(csv);
   });
 
   // GET /api/v1/admin/tickets
@@ -1000,7 +1044,7 @@ export function registerAdminRoutes(server, ctx) {
     if (inputBranding.cardCounterInstructions !== undefined) mergedBranding.cardCounterInstructions = inputBranding.cardCounterInstructions ? inputBranding.cardCounterInstructions.trim() : null;
     if (inputBranding.termsUrl !== undefined) mergedBranding.termsUrl = inputBranding.termsUrl ? inputBranding.termsUrl.trim() : null;
 
-    if (body.enabledPaymentMethods || inputBranding.enabledPaymentMethods || body.sellingMode || inputBranding.sellingMode || body.codEnabled !== undefined || body.cashEnabled !== undefined || body.cardEnabled !== undefined) {
+    if (body.enabledPaymentMethods || inputBranding.enabledPaymentMethods || body.sellingMode || inputBranding.sellingMode || body.cashEnabled !== undefined || body.cardEnabled !== undefined) {
       const modeResult = resolveSellingModeAndMethods(body, currentBranding);
       mergedBranding.sellingMode = modeResult.sellingMode;
       mergedBranding.enabledPaymentMethods = modeResult.enabledPaymentMethods;
@@ -1062,7 +1106,6 @@ export function registerAdminRoutes(server, ctx) {
       privacyPolicyUrl: updated.branding?.privacyPolicyUrl || '',
       sellingMode: updated.branding?.sellingMode || 'ONLINE',
       enabledPaymentMethods: updated.branding?.enabledPaymentMethods || ['UPI'],
-      codEnabled: (updated.branding?.enabledPaymentMethods || []).includes('COD'),
       cashEnabled: (updated.branding?.enabledPaymentMethods || []).includes('CASH_COUNTER'),
       cardEnabled: (updated.branding?.enabledPaymentMethods || []).includes('CARD_COUNTER'),
       branding: updated.branding
@@ -1193,6 +1236,11 @@ export function registerAdminRoutes(server, ctx) {
       HttpServer.json(res, 400, { error: 'A valid owner email is required to create the merchant login.' });
       return;
     }
+    const ownerPassword = typeof body.ownerPassword === 'string' ? body.ownerPassword : '';
+    if (ownerPassword.length < 10) {
+      HttpServer.json(res, 400, { error: 'The owner password must be at least 10 characters long.', code: 'INVALID_PASSWORD' });
+      return;
+    }
     if (ctx.merchantUserRepo.findByEmail(ownerEmail)) {
       HttpServer.json(res, 409, { error: 'A merchant user with this email already exists.' });
       return;
@@ -1222,8 +1270,6 @@ export function registerAdminRoutes(server, ctx) {
 
     const rawApiKey = body.apiKey?.trim() || `mk_live_${crypto.randomBytes(24).toString('hex')}`;
     const rawWebhookSecret = body.webhookSecret?.trim() || crypto.randomBytes(32).toString('hex');
-    const temporaryPassword = crypto.randomBytes(24).toString('base64url');
-
     const merchant = ctx.merchantRepo.create({
       businessName,
       slug,
@@ -1249,9 +1295,8 @@ export function registerAdminRoutes(server, ctx) {
       merchantId: merchant.id,
       name: ownerName,
       email: ownerEmail,
-      password: temporaryPassword,
-      role: 'OWNER',
-      mustChangePassword: true
+      password: ownerPassword,
+      role: 'OWNER'
     });
 
     HttpServer.json(res, 201, {
@@ -1269,7 +1314,6 @@ export function registerAdminRoutes(server, ctx) {
         apiKey: rawApiKey,
         webhookSecret: rawWebhookSecret,
         ownerUser: { id: ownerUser.id, name: ownerUser.name, email: ownerUser.email },
-        temporaryPassword,
         createdAt: merchant.createdAt
       }
     });
@@ -1362,13 +1406,30 @@ export function registerAdminRoutes(server, ctx) {
       HttpServer.json(res, 409, { error: 'A merchant user with this email already exists.' });
       return;
     }
-    const temporaryPassword = crypto.randomBytes(24).toString('base64url');
+    const password = typeof body.password === 'string' ? body.password : '';
+    if (password.length < 10) {
+      HttpServer.json(res, 400, { error: 'The user password must be at least 10 characters long.', code: 'INVALID_PASSWORD' });
+      return;
+    }
     const existingUsers = ctx.merchantUserRepo.findByMerchant(merchant.id);
-    const role = existingUsers.some((user) => user.role === 'OWNER') ? 'MEMBER' : 'OWNER';
+    const defaultRole = existingUsers.some((user) => user.role === 'OWNER') ? 'MEMBER' : 'OWNER';
+    const role = body.role === undefined ? defaultRole : String(body.role).trim().toUpperCase();
+    if (!['OWNER', 'MEMBER'].includes(role)) {
+      HttpServer.json(res, 400, { error: 'Role must be OWNER or MEMBER.', code: 'INVALID_USER_ROLE' });
+      return;
+    }
     const activeStores = ctx.storeRepo.findByMerchant(merchant.id).filter((store) => store.status === 'ACTIVE');
     const defaultStore = activeStores.find((store) => store.isDefault) || activeStores[0];
-    if (role === 'MEMBER' && !defaultStore) {
+    const requestedStoreIds = role === 'MEMBER'
+      ? (Array.isArray(body.storeIds) ? [...new Set(body.storeIds.map((id) => String(id)))] : [defaultStore?.id].filter(Boolean))
+      : [];
+    if (role === 'MEMBER' && (!defaultStore || requestedStoreIds.length === 0)) {
       HttpServer.json(res, 409, { error: 'Create an active store before adding a merchant member.', code: 'ACTIVE_STORE_REQUIRED' });
+      return;
+    }
+    const activeStoreIds = new Set(activeStores.map((store) => store.id));
+    if (requestedStoreIds.some((storeId) => !activeStoreIds.has(storeId))) {
+      HttpServer.json(res, 400, { error: 'One or more selected stores are unavailable for this merchant.', code: 'INVALID_STORE_ACCESS' });
       return;
     }
     try {
@@ -1377,14 +1438,13 @@ export function registerAdminRoutes(server, ctx) {
           merchantId: merchant.id,
           name: body.name,
           email: body.email,
-          password: temporaryPassword,
-          role,
-          mustChangePassword: true
+          password,
+          role
         });
-        if (role === 'MEMBER') ctx.storeRepo.grantUserAccess(merchant.id, created.id, defaultStore.id);
+        for (const storeId of requestedStoreIds) ctx.storeRepo.grantUserAccess(merchant.id, created.id, storeId);
         return created;
       });
-      HttpServer.json(res, 201, { user: { id: user.id, name: user.name, email: user.email, role: user.role }, temporaryPassword });
+      HttpServer.json(res, 201, { user: { id: user.id, name: user.name, email: user.email, role: user.role } });
     } catch (err) {
       HttpServer.json(res, 400, { error: err.message });
     }
@@ -1514,11 +1574,25 @@ export function registerAdminRoutes(server, ctx) {
     return { status: 'ACTIVE' };
   }));
 
-  server.post('/api/v1/admin/merchant-users/:id/reset-password', userAction('PASSWORD_RESET', {}, (user) => {
-    const temporaryPassword = crypto.randomBytes(24).toString('base64url');
-    ctx.merchantUserRepo.setTemporaryPassword(user.id, temporaryPassword);
-    return { temporaryPassword, message: 'The user must set a new password at next sign-in.' };
-  }));
+  server.post('/api/v1/admin/merchant-users/:id/reset-password', async (req, res, params) => {
+    const user = ctx.merchantUserRepo.findById(params.id);
+    if (!user) {
+      HttpServer.json(res, 404, { error: 'Merchant user not found.' });
+      return;
+    }
+    if (user.status === 'DELETED') {
+      HttpServer.json(res, 409, { error: 'This merchant user has been deleted.', code: 'USER_DELETED' });
+      return;
+    }
+    const password = String((await HttpServer.parseBody(req)).password || '');
+    if (password.length < 10) {
+      HttpServer.json(res, 400, { error: 'The user password must be at least 10 characters long.', code: 'INVALID_PASSWORD' });
+      return;
+    }
+    ctx.merchantUserRepo.setPassword(user.id, password);
+    ctx.auditRepo?.log({ merchantId: user.merchantId, entityType: 'merchant_user', entityId: user.id, action: 'PASSWORD_RESET', actorType: 'ADMIN' });
+    HttpServer.json(res, 200, { success: true, userId: user.id });
+  });
 
   // POST /api/v1/admin/merchants/:id/rotate-key (Rotate API key for a merchant)
   server.post('/api/v1/admin/merchants/:id/rotate-key', async (req, res, params) => {
@@ -1571,7 +1645,6 @@ export function registerAdminRoutes(server, ctx) {
       runtimeUrls = resolveRuntimeUrls({ envMode: 'localhost', domain: cloudflareDomain, prefix: deploymentPrefix });
     }
 
-    const codEnabled = branding.codEnabled !== undefined ? Boolean(branding.codEnabled) : enabledPaymentMethods.includes('COD');
     const cashEnabled = branding.cashEnabled !== undefined ? Boolean(branding.cashEnabled) : enabledPaymentMethods.includes('CASH_COUNTER');
     const cardEnabled = branding.cardEnabled !== undefined ? Boolean(branding.cardEnabled) : enabledPaymentMethods.includes('CARD_COUNTER');
 
@@ -1591,7 +1664,6 @@ export function registerAdminRoutes(server, ctx) {
       privacyPolicyUrl,
       sellingMode,
       enabledPaymentMethods,
-      codEnabled,
       cashEnabled,
       cardEnabled,
       envMode,
@@ -1608,7 +1680,6 @@ export function registerAdminRoutes(server, ctx) {
         ...branding,
         sellingMode,
         enabledPaymentMethods,
-        codEnabled,
         cashEnabled,
         cardEnabled,
         supportEmails,
@@ -1656,7 +1727,6 @@ export function registerAdminRoutes(server, ctx) {
       body.branding ||
       body.enabledPaymentMethods ||
       body.sellingMode ||
-      body.codEnabled !== undefined ||
       body.cashEnabled !== undefined ||
       body.cardEnabled !== undefined ||
       body.supportEmails !== undefined ||
@@ -1691,19 +1761,16 @@ export function registerAdminRoutes(server, ctx) {
       if (
         body.sellingMode !== undefined ||
         body.enabledPaymentMethods !== undefined ||
-        body.codEnabled !== undefined ||
         body.cashEnabled !== undefined ||
         body.cardEnabled !== undefined ||
         inputBranding.sellingMode !== undefined ||
         inputBranding.enabledPaymentMethods !== undefined ||
-        inputBranding.codEnabled !== undefined ||
         inputBranding.cashEnabled !== undefined ||
         inputBranding.cardEnabled !== undefined
       ) {
         const modeResult = resolveSellingModeAndMethods(body, currentBranding);
         mergedBranding.sellingMode = modeResult.sellingMode;
         mergedBranding.enabledPaymentMethods = modeResult.enabledPaymentMethods;
-        mergedBranding.codEnabled = modeResult.codEnabled;
         mergedBranding.cashEnabled = modeResult.cashEnabled;
         mergedBranding.cardEnabled = modeResult.cardEnabled;
       }
@@ -1778,7 +1845,6 @@ export function registerAdminRoutes(server, ctx) {
       privacyPolicyUrl: updated.branding?.privacyPolicyUrl || '',
       sellingMode: updated.branding?.sellingMode || 'ONLINE',
       enabledPaymentMethods: updated.branding?.enabledPaymentMethods || ['UPI'],
-      codEnabled: (updated.branding?.enabledPaymentMethods || []).includes('COD'),
       cashEnabled: (updated.branding?.enabledPaymentMethods || []).includes('CASH_COUNTER'),
       cardEnabled: (updated.branding?.enabledPaymentMethods || []).includes('CARD_COUNTER'),
       envMode: updated.branding?.envMode || 'localhost',
@@ -1860,51 +1926,60 @@ export function registerAdminRoutes(server, ctx) {
     });
   });
 
-  // GET /api/v1/admin/cod-orders (List Cash on Delivery orders)
-  server.get('/api/v1/admin/cod-orders', async (req, res) => {
-    let merchant = req.query.merchantId ? ctx.merchantRepo.findById(req.query.merchantId) : null;
-    if (!merchant) merchant = ctx.merchantRepo.findAll()[0];
-
-    if (!merchant) {
-      HttpServer.json(res, 404, { error: 'Merchant not found' });
+  server.get('/api/v1/admin/webhook-deliveries', async (req, res) => {
+    const merchantId = String(req.query.merchantId || '').trim();
+    const storeId = String(req.query.storeId || '').trim();
+    if (merchantId && !ctx.merchantRepo.findById(merchantId)) {
+      HttpServer.json(res, 404, { error: 'Merchant not found.' });
       return;
     }
-
-    const codSessions = ctx.sessionRepo.db.query(
-      `SELECT ps.*, c.name as customer_name, c.mobile_number as customer_mobile, c.email as customer_email
-       FROM payment_sessions ps
-       LEFT JOIN customers c ON ps.customer_id = c.id
-       WHERE ps.merchant_id = ? AND ps.method = 'COD'
-       ORDER BY ps.created_at DESC LIMIT 50`,
-      [merchant.id]
-    );
-
-    const formatted = codSessions.map(r => ({
-      paymentId: r.id,
-      id: r.id,
-      orderId: r.order_id,
-      amount: toRupeesString(r.amount_paise),
-      amountPaise: r.amount_paise.toString(),
-      currency: r.currency,
-      status: r.status,
-      method: r.method,
-      verificationTag: r.verification_tag,
-      customerName: r.customer_name || 'Customer',
-      customerPhone: r.customer_mobile || '',
-      customerEmail: r.customer_email || '',
-      createdAt: r.created_at,
-      customer: r.customer_id ? {
-        id: r.customer_id,
-        name: r.customer_name,
-        mobileNumber: r.customer_mobile,
-        email: r.customer_email
-      } : null
-    }));
-
+    if (storeId && !ctx.storeRepo.findById(storeId, merchantId || undefined)) {
+      HttpServer.json(res, 404, { error: 'Store not found.' });
+      return;
+    }
     HttpServer.json(res, 200, {
-      total: formatted.length,
-      codOrders: formatted,
-      orders: formatted
+      deliveries: ctx.webhookEngine.listDeliveries({ merchantId, storeId, limit: 1000 })
+    });
+  });
+
+  server.post('/api/v1/admin/webhook-deliveries/:id/resend', async (req, res, params) => {
+    const delivery = ctx.db.queryOne(
+      'SELECT id, merchant_id, store_id, payment_id FROM webhook_deliveries WHERE id = ?',
+      [params.id]
+    );
+    if (!delivery) {
+      HttpServer.json(res, 404, { error: 'Webhook delivery not found.' });
+      return;
+    }
+    const adminEmail = ctx.db.queryOne('SELECT email FROM admin_credentials WHERE id = 1')?.email || 'SUPER_ADMIN';
+    const result = await ctx.webhookEngine.resend(delivery.id, { type: 'ADMIN', id: adminEmail });
+    if (result.rateLimited) {
+      HttpServer.json(res, 429, { error: 'Resend rate limit reached. Try again in one minute.', code: 'RESEND_RATE_LIMITED' });
+      return;
+    }
+    if (result.inFlight) {
+      HttpServer.json(res, 409, { error: 'A delivery attempt is already in progress.', code: 'DELIVERY_IN_PROGRESS' });
+      return;
+    }
+    if (result.notFound) {
+      HttpServer.json(res, 404, { error: 'Webhook delivery not found.' });
+      return;
+    }
+    ctx.auditRepo?.log({
+      merchantId: delivery.merchant_id,
+      storeId: delivery.store_id,
+      entityType: 'WEBHOOK_DELIVERY',
+      entityId: delivery.id,
+      action: 'MANUAL_RESEND',
+      actorType: 'ADMIN',
+      actorId: adminEmail,
+      details: { paymentId: delivery.payment_id, delivered: Boolean(result.delivered) }
+    });
+    HttpServer.json(res, result.delivered ? 200 : 502, {
+      deliveryId: delivery.id,
+      delivered: Boolean(result.delivered),
+      httpStatus: result.status ?? null,
+      error: result.error || null
     });
   });
 

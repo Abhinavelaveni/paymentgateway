@@ -60,7 +60,8 @@ describe('Merchant Management & Multi-Tenant Onboarding Test Suite', () => {
         slug: 'nova-supermart',
         contactEmail: 'contact@nova.example',
         contactPhone: '9876543210',
-        vpa: 'novastore@okhdfcbank'
+        vpa: 'novastore@okhdfcbank',
+        ownerPassword: 'OwnerPassword1!'
       })
     });
     assert.strictEqual(res.status, 201);
@@ -89,7 +90,7 @@ describe('Merchant Management & Multi-Tenant Onboarding Test Suite', () => {
     const createRes = await authFetch(`${baseUrl}/api/v1/admin/merchants/${createdMerchant.id}/users`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: 'Store Member', email: 'member@nova.example' })
+      body: JSON.stringify({ name: 'Store Member', email: 'member@nova.example', password: 'MemberPassword1!' })
     });
     assert.strictEqual(createRes.status, 201);
     const createBody = await createRes.json();
@@ -186,7 +187,8 @@ describe('Merchant Management & Multi-Tenant Onboarding Test Suite', () => {
       body: JSON.stringify({
         businessName: 'Nova Another Store',
         slug: 'nova-supermart',
-        contactEmail: 'another-owner@nova.example'
+        contactEmail: 'another-owner@nova.example',
+        ownerPassword: 'OwnerPassword1!'
       })
     });
     assert.strictEqual(res.status, 409);

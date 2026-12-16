@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAdmin, usePolling } from "@/lib/admin-api";
 import { ObserversPanel } from "./observers";
+import { WebhookDeliveries } from "./webhook-deliveries";
 
 interface Service {
   id: string;
@@ -208,6 +209,9 @@ function Webhooks({ merchant, reload }: { merchant: Record<string, any> | null; 
           <Label>Webhook URL</Label>
           <Input readOnly value={merchant?.webhookUrl || ""} placeholder="Set in Store settings" />
         </div>
+      </CardContent>
+      <CardContent className="pt-0">
+        <WebhookDeliveries />
       </CardContent>
     </Card>
   );

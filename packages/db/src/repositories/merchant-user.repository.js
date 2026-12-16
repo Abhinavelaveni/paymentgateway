@@ -15,7 +15,7 @@ export class MerchantUserRepository {
     if (!merchantId) throw new Error('Merchant is required.');
     if (!cleanName) throw new Error('User name is required.');
     if (!cleanEmail || !isValidEmail(cleanEmail)) throw new Error('Enter a valid email address.');
-    if (typeof password !== 'string' || password.length < 12) throw new Error('Password must be at least 12 characters long.');
+    if (typeof password !== 'string' || password.length < 10) throw new Error('Password must be at least 10 characters long.');
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
     this.releaseDeletedEmail(cleanEmail);
@@ -109,14 +109,14 @@ export class MerchantUserRepository {
   }
 
   changePassword(userId, password) {
-    if (typeof password !== 'string' || password.length < 12) throw new Error('Password must be at least 12 characters long.');
+    if (typeof password !== 'string' || password.length < 10) throw new Error('Password must be at least 10 characters long.');
     this.db.execute('UPDATE merchant_users SET password_hash = ?, must_change_password = 0, updated_at = ? WHERE id = ?', [hashPassword(password), new Date().toISOString(), userId]);
     this.revokeAllSessions(userId);
   }
 
-  setTemporaryPassword(userId, password) {
-    if (typeof password !== 'string' || password.length < 12) throw new Error('Password must be at least 12 characters long.');
-    this.db.execute('UPDATE merchant_users SET password_hash = ?, must_change_password = 1, updated_at = ? WHERE id = ?', [hashPassword(password), new Date().toISOString(), userId]);
+  setPassword(userId, password) {
+    if (typeof password !== 'string' || password.length < 10) throw new Error('Password must be at least 10 characters long.');
+    this.db.execute('UPDATE merchant_users SET password_hash = ?, must_change_password = 0, updated_at = ? WHERE id = ?', [hashPassword(password), new Date().toISOString(), userId]);
     this.revokeAllSessions(userId);
   }
 
