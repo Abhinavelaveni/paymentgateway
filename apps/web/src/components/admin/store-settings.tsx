@@ -240,7 +240,7 @@ export function StoreSettings({ merchant, reload }: { merchant: Merchant | null;
 
   return (
     <Tabs defaultValue="brand">
-      <TabsList className="flex-wrap">
+      <TabsList className="max-w-full flex-wrap">
         <TabsTrigger value="brand">Brand identity</TabsTrigger>
         <TabsTrigger value="vpa">Receiving accounts (VPAs)</TabsTrigger>
         <TabsTrigger value="modes">Selling modes</TabsTrigger>

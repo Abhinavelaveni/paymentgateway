@@ -68,22 +68,22 @@ function Supervisor() {
   return (
     <div className="space-y-4">
       <Card>
-        <CardHeader className="flex-row items-center justify-between">
+        <CardHeader className="flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle className="text-base">System supervisor</CardTitle>
             <CardDescription>Managed services (control center, port 8090).</CardDescription>
           </div>
-          <div className="flex gap-2">
-            <Button size="sm" onClick={() => act("/api/services/start-all", "Start all requested")}>
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+            <Button className="flex-1 sm:flex-none" size="sm" onClick={() => act("/api/services/start-all", "Start all requested")}>
               Start all
             </Button>
-            <Button size="sm" variant="destructive" onClick={() => window.confirm("Stop ALL services (including the payment API)?") && act("/api/services/stop-all", "Stop all requested")}>
+            <Button className="flex-1 sm:flex-none" size="sm" variant="destructive" onClick={() => window.confirm("Stop ALL services (including the payment API)?") && act("/api/services/stop-all", "Stop all requested")}>
               Stop all
             </Button>
           </div>
         </CardHeader>
         <CardContent>
-          <Table>
+          <Table className="min-w-[620px]">
             <TableHeader>
               <TableRow>
                 <TableHead>Service</TableHead>
@@ -161,12 +161,12 @@ function Secret({ label, value }: { label: string; value?: string }) {
   return (
     <div className="space-y-1.5">
       <Label>{label}</Label>
-      <div className="flex gap-2">
-        <Input readOnly type={show ? "text" : "password"} value={value || ""} className="font-mono" />
-        <Button variant="outline" onClick={() => setShow((s) => !s)}>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Input readOnly type={show ? "text" : "password"} value={value || ""} className="min-w-0 flex-1 font-mono" />
+        <Button className="w-full shrink-0 sm:w-auto" variant="outline" onClick={() => setShow((s) => !s)}>
           {show ? "Hide" : "Show"}
         </Button>
-        <Button variant="outline" onClick={() => value && navigator.clipboard?.writeText(value).then(() => toast.success(`${label} copied`))}>
+        <Button className="w-full shrink-0 sm:w-auto" variant="outline" onClick={() => value && navigator.clipboard?.writeText(value).then(() => toast.success(`${label} copied`))}>
           Copy
         </Button>
       </div>
@@ -244,7 +244,7 @@ function Tunnel() {
 
   return (
     <Card>
-      <CardHeader className="flex-row items-center justify-between">
+      <CardHeader className="flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <CardTitle className="text-base">Cloudflare tunnel</CardTitle>
           <CardDescription>{status.running ? `PID ${status.pid} · up ${Math.floor((status.uptimeMs || 0) / 1000)}s` : "No tunnel running."}</CardDescription>
@@ -266,7 +266,7 @@ function Tunnel() {
 export function DeveloperHub({ merchant, reload }: { merchant: Record<string, any> | null; reload: () => void }) {
   return (
     <Tabs defaultValue="supervisor">
-      <TabsList className="flex-wrap">
+      <TabsList className="max-w-full flex-wrap">
         <TabsTrigger value="supervisor">System supervisor</TabsTrigger>
         <TabsTrigger value="webhooks">Webhooks & secrets</TabsTrigger>
         <TabsTrigger value="android">Android SMS hub</TabsTrigger>

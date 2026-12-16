@@ -89,7 +89,7 @@ export function Security() {
   return (
     <>
       <Tabs defaultValue="banned">
-        <TabsList>
+        <TabsList className="max-w-full overflow-x-auto">
           <TabsTrigger value="banned">Banned users ({banned.length})</TabsTrigger>
           <TabsTrigger value="events">Security events</TabsTrigger>
           <TabsTrigger value="history">Ban history</TabsTrigger>
@@ -97,17 +97,17 @@ export function Security() {
 
         <TabsContent value="banned">
           <Card>
-            <CardHeader className="flex-row items-center justify-between gap-3">
+            <CardHeader className="flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <CardTitle className="text-base">Banned customers</CardTitle>
-              <div className="flex gap-2">
-                <Input className="w-56" placeholder="Search name, phone, email…" value={query} onChange={(e) => setQuery(e.target.value)} />
-                <Button variant="outline" onClick={() => setManual(true)}>
+              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+                <Input className="w-full sm:w-56" placeholder="Search name, phone, email…" value={query} onChange={(e) => setQuery(e.target.value)} />
+                <Button className="w-full shrink-0 sm:w-auto" variant="outline" onClick={() => setManual(true)}>
                   Ban a customer
                 </Button>
               </div>
             </CardHeader>
             <CardContent className="overflow-x-auto">
-              <Table>
+              <Table className="min-w-[760px]">
                 <TableHeader>
                   <TableRow>
                     <TableHead>Customer</TableHead>
@@ -162,7 +162,7 @@ export function Security() {
         <TabsContent value="events">
           <Card>
             <CardContent className="overflow-x-auto p-4">
-              <Table>
+              <Table className="min-w-[760px]">
                 <TableHeader>
                   <TableRow>
                     <TableHead>Time</TableHead>
@@ -209,7 +209,7 @@ export function Security() {
         <TabsContent value="history">
           <Card>
             <CardContent className="overflow-x-auto p-4">
-              <Table>
+              <Table className="min-w-[760px]">
                 <TableHeader>
                   <TableRow>
                     <TableHead>Time</TableHead>

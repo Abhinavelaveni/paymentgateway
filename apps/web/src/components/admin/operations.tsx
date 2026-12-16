@@ -38,7 +38,7 @@ function Kpi({ title, value, sub, testId, className }: { title: string; value: R
     <Card className={`admin-kpi ${className ?? ""}`}>
       <CardContent className="p-4">
         <div className="text-xs font-medium tracking-wide text-muted-foreground">{title}</div>
-        <div className="mt-2 text-2xl font-semibold tabular-nums tracking-tight" data-testid={testId}>
+        <div className="mt-2 text-xl font-semibold tabular-nums tracking-tight sm:text-2xl" data-testid={testId}>
           {value}
         </div>
         {sub ? <div className="text-xs text-muted-foreground">{sub}</div> : null}
@@ -140,7 +140,7 @@ export function Operations({ sellingMode }: { sellingMode: string }) {
       </div>
 
       <Tabs defaultValue="live">
-        <TabsList className="flex-wrap">
+        <TabsList className="max-w-full flex-wrap">
           <TabsTrigger value="live">Live monitor & slots</TabsTrigger>
           {sellingMode !== "ONLINE" && <TabsTrigger value="counter">Counter desk</TabsTrigger>}
           <TabsTrigger value="ledger">Transactions ledger</TabsTrigger>
@@ -186,17 +186,17 @@ export function Operations({ sellingMode }: { sellingMode: string }) {
           </div>
 
           <Card>
-            <CardHeader className="flex-row items-center justify-between">
+            <CardHeader className="flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <CardTitle className="text-base">UPI waiting queue</CardTitle>
                 <CardDescription>Customers waiting for the single UPI slot.</CardDescription>
               </div>
-              <Button variant="destructive" size="sm" onClick={clearQueue} disabled={queue.length === 0}>
+              <Button className="w-full sm:w-auto" variant="destructive" size="sm" onClick={clearQueue} disabled={queue.length === 0}>
                 Clear queue
               </Button>
             </CardHeader>
             <CardContent>
-              <Table>
+              <Table className="min-w-[560px]">
                 <TableHeader>
                   <TableRow>
                     <TableHead>#</TableHead>
@@ -238,7 +238,7 @@ export function Operations({ sellingMode }: { sellingMode: string }) {
                 <CardTitle className="text-base">Counter desk (POS cashier)</CardTitle>
               </CardHeader>
               <CardContent>
-                <Table>
+                <Table className="min-w-[700px]">
                   <TableHeader>
                     <TableRow>
                       <TableHead>Order</TableHead>
@@ -287,12 +287,12 @@ export function Operations({ sellingMode }: { sellingMode: string }) {
 
         <TabsContent value="ledger">
           <Card>
-            <CardHeader className="flex-row items-center justify-between gap-4">
+            <CardHeader className="flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
               <CardTitle className="text-base">Transactions ledger</CardTitle>
-              <Input className="max-w-56" placeholder="Filter order / status…" value={filter} onChange={(e) => setFilter(e.target.value)} />
+              <Input className="w-full sm:max-w-56" placeholder="Filter order / status…" value={filter} onChange={(e) => setFilter(e.target.value)} />
             </CardHeader>
             <CardContent className="overflow-x-auto">
-              <Table data-testid="ledger">
+              <Table className="min-w-[980px]" data-testid="ledger">
                 <TableHeader>
                   <TableRow>
                     <TableHead>Order</TableHead>

@@ -23,15 +23,14 @@ type Delivery = {
   explanation: string | null;
 };
 
-export function WebhookDeliveries({ ownerToken }: { ownerToken?: string }) {
-  const admin = useAdmin();
+function DeliveryLog({ ownerToken, adminToken }: { ownerToken?: string; adminToken?: string }) {
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState("");
   const ownerMode = Boolean(ownerToken);
 
   const load = useCallback(async () => {
-    const token = ownerToken || admin.token;
+    const token = ownerToken || adminToken;
     if (!token) return;
     setLoading(true);
     try {
@@ -47,12 +46,12 @@ export function WebhookDeliveries({ ownerToken }: { ownerToken?: string }) {
     } finally {
       setLoading(false);
     }
-  }, [admin.token, ownerMode, ownerToken]);
+  }, [adminToken, ownerMode, ownerToken]);
 
   useEffect(() => { void load(); }, [load]);
 
   async function resend(deliveryId: string) {
-    const token = ownerToken || admin.token;
+    const token = ownerToken || adminToken;
     if (!token || !window.confirm("Resend this stored webhook event? The payment status will not change.")) return;
     setResending(deliveryId);
     try {
@@ -76,17 +75,17 @@ export function WebhookDeliveries({ ownerToken }: { ownerToken?: string }) {
 
   return (
     <Card>
-      <CardHeader className="flex-row items-start justify-between gap-3">
-        <div>
+      <CardHeader className="flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
           <CardTitle className="text-base">Webhook delivery log</CardTitle>
           <CardDescription>Resends use the stored event and do not change payment status. Signing secrets and signatures are never shown.</CardDescription>
         </div>
-        <Button type="button" variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
+        <Button className="w-full shrink-0 sm:w-auto" type="button" variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
           {loading ? "Refreshing…" : "Refresh"}
         </Button>
       </CardHeader>
       <CardContent>
-        <Table>
+        <Table className="min-w-[760px]">
           <TableHeader>
             <TableRow>
               {!ownerMode && <TableHead>Merchant</TableHead>}
@@ -126,4 +125,13 @@ export function WebhookDeliveries({ ownerToken }: { ownerToken?: string }) {
       </CardContent>
     </Card>
   );
+}
+
+function AdminDeliveryLog() {
+  const admin = useAdmin();
+  return <DeliveryLog adminToken={admin.token} />;
+}
+
+export function WebhookDeliveries({ ownerToken }: { ownerToken?: string }) {
+  return ownerToken ? <DeliveryLog ownerToken={ownerToken} /> : <AdminDeliveryLog />;
 }
