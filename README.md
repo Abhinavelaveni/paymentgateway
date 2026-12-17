@@ -235,8 +235,8 @@ This section is a practical project warning, not a certification, compliance che
 - Standard Linux, macOS, or Windows host
 - _External database services (PostgreSQL/Redis) are completely optional!_
 
-> **Deploying:** `render.yaml` deploys to Render as a native Node service; see
-> [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). The checkout and admin UIs are a
+> **Deploying:** for a VPS with CloudPanel see
+> [docs/DEPLOY_CLOUDPANEL.md](docs/DEPLOY_CLOUDPANEL.md). The checkout and admin UIs are a
 > Next.js + shadcn/ui app in `apps/web` (see [docs/NEXT_FRONTEND_MIGRATION.md](docs/NEXT_FRONTEND_MIGRATION.md)).
 
 ### Native Host Quickstart

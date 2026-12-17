@@ -1,6 +1,6 @@
 # HPG deployment guide
 
-This guide covers the native multi-service setup and the single-public-port Render service.
+This guide covers the native multi-service setup and points to the CloudPanel VPS guide.
 For installation commands see [INSTALLATION.md](INSTALLATION.md); for environment variables see
 [CONFIGURATION.md](CONFIGURATION.md).
 
@@ -41,31 +41,3 @@ browser JavaScript.
 One Node.js site behind CloudPanel's Nginx, run by PM2 from `ecosystem.config.cjs`. Step by step:
 [DEPLOY_CLOUDPANEL.md](DEPLOY_CLOUDPANEL.md).
 
-## Render
-
-`render.yaml` defines one native Node web service with automatic source deployment disabled.
-Push the project to a private Git repository, create a Blueprint from it, and deploy manually. `scripts/start-render.js` starts the Next.js app on
-Render's public `$PORT` and the payment API privately on `127.0.0.1:6100`:
-
-```text
-Internet -> Next.js ($PORT) -> /api/* -> Payment API (127.0.0.1:6100) -> SQLite (data/)
-```
-
-The build command compiles the TypeScript packages and the Next.js frontend. SQLite and generated
-keys live under `data/` in the project directory.
-
-Before deployment, configure persistent disk storage at `/opt/render/project/src/data` and set stable values for
-`ENCRYPTION_MASTER_KEY`, `JWT_SECRET`, and `ADMIN_API_TOKEN` in the hosting provider's secret store.
-The checked-in Blueprint currently selects the free plan and leaves the disk block commented out;
-that is an ephemeral demo configuration. Enable an appropriate persistent disk/instance in Render
-before relying on stored merchant keys, receiving accounts, observer pairing, or payment records.
-
-The Render launcher starts the payment API and web frontend only. It does not start the local
-control center, Gmail observer, or legacy SMS browser automation services. Android observer events
-can reach the public API through the deployment URL. Configure the health check at `/health` and
-set `CHECKOUT_FRAME_ANCESTORS` for embedding storefronts.
-
-SQLite is a single-instance database. Do not scale this deployment horizontally without migrating
-to a shared database implementation that supports the required transaction and uniqueness
-invariants. Private/loopback merchant webhook destinations are blocked unless explicitly enabled
-with `HPG_ALLOW_PRIVATE_WEBHOOKS`.
